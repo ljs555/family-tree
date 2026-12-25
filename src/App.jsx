@@ -199,7 +199,7 @@ export default function App() {
           </button>
 
           <p className="login-foot">
-            管理员账号 admin · 只读账号 member · 密码均为 123456
+            只读账号 member · 密码 123456
           </p>
         </div>
       </div>

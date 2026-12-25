@@ -14,7 +14,10 @@ export default function ParticleIntro({ persons = [], onDone }) {
     let w = (canvas.width = canvas.clientWidth)
     let h = (canvas.height = canvas.clientHeight)
 
-    const DPR = Math.min(window.devicePixelRatio || 1, 2)
+    // 移动端检测：手机/平板降低渲染负担，保证流畅
+    const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || w < 520
+
+    const DPR = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 2)
     canvas.width = w * DPR
     canvas.height = h * DPR
     ctx.scale(DPR, DPR)
@@ -24,7 +27,10 @@ export default function ParticleIntro({ persons = [], onDone }) {
     const COUNT = names.length || 1
 
     // 彩色点缀粒子（科技感光点）：环绕、闪烁，颜色丰富
-    const SPARK_COUNT = Math.min(1500, Math.floor((w * h) / 600))
+    // 移动端大幅降低数量，避免卡顿
+    const SPARK_COUNT = isMobile
+      ? Math.min(260, Math.floor((w * h) / 3000))
+      : Math.min(1500, Math.floor((w * h) / 600))
     const sparks = []
     const sparkHues = [195, 215, 260, 285, 320, 45, 150, 180] // 青、蓝、紫、品红、金、绿等
     for (let i = 0; i < SPARK_COUNT; i++) {
@@ -182,16 +188,17 @@ export default function ParticleIntro({ persons = [], onDone }) {
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
 
-        // 双层光晕：外层柔光 + 内层强光，增强科技感
-        ctx.shadowColor = `hsla(${p.hue}, 95%, 65%, ${alpha})`
-        ctx.shadowBlur = 20 * s
+        // 名字粒子发光：移动端用 lighter 叠加（无 shadowBlur，性能好）；
+        // 桌面端用 shadowBlur 做柔光，效果更佳
         ctx.fillStyle = `hsla(${p.hue}, 80%, 70%, ${alpha * 0.85})`
         ctx.fillText(p.name, sx, sy)
-        ctx.shadowBlur = 8 * s
-        ctx.fillStyle = `hsla(${p.hue}, 90%, 82%, ${alpha})`
-        ctx.fillText(p.name, sx, sy)
-
-        ctx.shadowBlur = 0
+        if (!isMobile) {
+          ctx.shadowColor = `hsla(${p.hue}, 95%, 65%, ${alpha})`
+          ctx.shadowBlur = 16 * s
+          ctx.fillStyle = `hsla(${p.hue}, 90%, 82%, ${alpha})`
+          ctx.fillText(p.name, sx, sy)
+          ctx.shadowBlur = 0
+        }
       }
 
       // 进度 < 1 继续，否则结束

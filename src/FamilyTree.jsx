@@ -102,7 +102,12 @@ export default function FamilyTree({ data, onSelectPerson }) {
             radius: (d) => (d.data?.kind === 'child' ? 10 : 0),
           },
         },
-        behaviors: ['drag-canvas', 'zoom-canvas', 'drag-element'],
+        behaviors: [
+          'drag-canvas',
+          // zoom-canvas 显式开启双指(pinch) + 滚轮(wheel)缩放，适配手机双指缩放
+          { type: 'zoom-canvas', trigger: ['pinch', 'wheel'], sensitivity: 1 },
+          'drag-element',
+        ],
       })
 
       graph.on('node:click', (evt) => {
