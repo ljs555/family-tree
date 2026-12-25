@@ -111,9 +111,13 @@ export default function FamilyTree({ data, onSelectPerson }) {
         behaviors: [
           'drag-canvas',
           // zoom-canvas 显式开启双指(pinch) + 滚轮(wheel)缩放，适配手机双指缩放
-          { type: 'zoom-canvas', trigger: ['pinch', 'wheel'], sensitivity: 1 },
+          // sensitivity 调低，缩放步长更细腻、视觉更平滑
+          { type: 'zoom-canvas', trigger: ['pinch', 'wheel'], sensitivity: 0.6 },
           'drag-element',
         ],
+        // 限制缩放范围，避免放大到过大导致重绘开销剧增、卡顿
+        zoomRange: [0.25, 3],
+        // 移动端开启更高性能的渲染：关闭阴影等（在 node 配置里已按 isMobile 处理）
       })
 
       graph.on('node:click', (evt) => {
