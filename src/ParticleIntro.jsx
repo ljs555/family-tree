@@ -1,10 +1,21 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 
 // 3D 粒子特效开场动画：族谱中每个人的名字作为"粒子"，
 // 在三维空间中旋转、聚散，最终聚成一棵家族树的形态。
-// 零依赖，纯 Canvas 实现。播放完 onDone 回调，回归族谱树。
+// 零依赖，纯 Canvas 实现。播放完（或用户点击跳过）回调 onDone，回归族谱树。
 export default function ParticleIntro({ persons = [], onDone }) {
   const canvasRef = useRef(null)
+  // 防止「动画播完」和「点击跳过」同时触发导致 onDone 被调用两次
+  const finishedRef = useRef(false)
+  // 始终持有最新的 onDone，避免 effect 依赖频繁变化
+  const onDoneRef = useRef(onDone)
+  onDoneRef.current = onDone
+
+  const finish = useCallback(() => {
+    if (finishedRef.current) return
+    finishedRef.current = true
+    onDoneRef.current?.()
+  }, [])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -205,7 +216,7 @@ export default function ParticleIntro({ persons = [], onDone }) {
       if (progress < 1) {
         raf = requestAnimationFrame(render)
       } else {
-        onDone()
+        finish()
       }
     }
 
@@ -224,13 +235,14 @@ export default function ParticleIntro({ persons = [], onDone }) {
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', onResize)
     }
-  }, [persons, onDone])
+  }, [persons, finish])
 
   return (
-    <div className="particle-intro">
+    <div className="particle-intro" onClick={finish}>
       <canvas ref={canvasRef} className="particle-canvas" />
       <div className="particle-title">家族族谱</div>
       <div className="particle-sub">血脉相连 · 源远流长</div>
+      <div className="particle-skip">点击任意处跳过</div>
     </div>
   )
 }

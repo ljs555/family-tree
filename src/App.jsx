@@ -9,6 +9,31 @@ import { loadTree, saveTree } from './cloud'
 // 生成短 id
 const genId = () => 'p' + Math.random().toString(36).slice(2, 8)
 
+// 把某个子女挂到父母所在的婚姻下（找不到匹配的婚姻则新建一条）
+// 新增人物、编辑人物时共用，保证树上的父子连线与表单里选的父亲/母亲一致
+function attachChildToParents(marriages, childId, fatherId, motherId) {
+  if (!fatherId && !motherId) return
+  const marriage = marriages.find(
+    (m) => (fatherId && m.husbandId === fatherId) || (motherId && m.wifeId === motherId)
+  )
+  if (marriage) {
+    // 并入已有婚姻：缺哪一方就补哪一方
+    marriage.husbandId = marriage.husbandId || fatherId || null
+    marriage.wifeId = marriage.wifeId || motherId || null
+    if (!marriage.children.includes(childId)) {
+      marriage.children.push(childId)
+    }
+  } else {
+    // 没有对应婚姻：新建一条
+    marriages.push({
+      id: 'm' + genId(),
+      husbandId: fatherId || null,
+      wifeId: motherId || null,
+      children: [childId],
+    })
+  }
+}
+
 // 固定账号列表：账号、密码、角色（本地版直接内联，避免依赖被锁的 store 配置）
 const ACCOUNTS = [
   { account: 'admin', password: '123456', role: 'admin', label: '管理员' },
@@ -231,19 +256,23 @@ export default function App() {
       const persons = tree.persons
       const marriages = tree.marriages
       if (form.id) {
-        // 编辑
+        // 编辑：先更新人物本身
         const idx = persons.findIndex((p) => p.id === form.id)
         if (idx >= 0) persons[idx] = form
+        // 父亲/母亲可能在表单里被改过：先从所有婚姻的子女列表里摘掉，再按新父母重新挂载
+        marriages.forEach((m) => {
+          m.children = m.children.filter((c) => c !== form.id)
+        })
+        attachChildToParents(marriages, form.id, form.fatherId || '', form.motherId || '')
       } else {
         // 新增
         const newPerson = { ...form, id: genId() }
         persons.push(newPerson)
 
-        // 建立父子连线：把新子女挂到父母所在的婚姻下
+        // 若只填了父或母，自动补全配偶，保证挂到同一段婚姻下
         let fatherId = form.fatherId || ''
         let motherId = form.motherId || ''
 
-        // 若只填了父或母，自动补全配偶
         if (fatherId && !motherId) {
           const spouseMarriage = marriages.find(
             (m) => m.husbandId === fatherId && m.wifeId
@@ -256,29 +285,8 @@ export default function App() {
           if (spouseMarriage) fatherId = spouseMarriage.husbandId
         }
 
-        if (fatherId || motherId) {
-          const marriage = marriages.find(
-            (m) =>
-              (fatherId && m.husbandId === fatherId) ||
-              (motherId && m.wifeId === motherId)
-          )
-          if (marriage) {
-            // 并入已有婚姻（父母本是一对）
-            marriage.husbandId = marriage.husbandId || fatherId
-            marriage.wifeId = marriage.wifeId || motherId
-            if (!marriage.children.includes(newPerson.id)) {
-              marriage.children.push(newPerson.id)
-            }
-          } else {
-            // 新建婚姻
-            marriages.push({
-              id: 'm' + genId(),
-              husbandId: fatherId || null,
-              wifeId: motherId || null,
-              children: [newPerson.id],
-            })
-          }
-        }
+        attachChildToParents(marriages, newPerson.id, fatherId, motherId)
+
         // 若新增的是第一个人物，且 rootId 为空，则设其为根
         if (!tree.rootId) tree.rootId = newPerson.id
       }
@@ -322,7 +330,19 @@ export default function App() {
         t.id === activeTree.id
           ? {
               ...t,
-              persons: t.persons.filter((p) => p.id !== id),
+              // 删除人物，同时清掉其他人身上指向它的父亲/母亲引用，避免留下无效 id
+              persons: t.persons
+                .filter((p) => p.id !== id)
+                .map((p) =>
+                  p.fatherId === id || p.motherId === id
+                    ? {
+                        ...p,
+                        fatherId: p.fatherId === id ? '' : p.fatherId,
+                        motherId: p.motherId === id ? '' : p.motherId,
+                      }
+                    : p
+                ),
+              rootId: t.rootId === id ? null : t.rootId,
               marriages: t.marriages
                 .map((m) => ({ ...m, children: m.children.filter((c) => c !== id) }))
                 .filter((m) => m.husbandId !== id && m.wifeId !== id),

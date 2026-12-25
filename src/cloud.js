@@ -71,7 +71,13 @@ export async function loadTree({ seed = null } = {}) {
     return raw
   }
 
-  // 无数据：用 seed 起步（seed 是单份树，包一层）
+  // 已有数据、但用户把族谱全部删除了（trees 是空数组）：
+  // 保持空状态返回，不能再用 seed 重新灌入示例数据，否则删掉的族谱会“复活”
+  if (raw && Array.isArray(raw.trees)) {
+    return { trees: [], activeTreeId: null }
+  }
+
+  // 完全没有本地数据：用 seed 起步（seed 是单份树，包一层）
   if (seed) {
     const tree = {
       id: genTreeId(),
