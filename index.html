@@ -3,7 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="cache-control" content="no-cache, no-store, must-revalidate" />
+    <meta name="pragma" content="no-cache" />
+    <meta name="expires" content="0" />
     <title>家族族谱 · 修谱协作平台</title>
+    <script>
+      // 版本自动刷新：每次发版更新此版本号，客户端检测到版本变化时自动强刷一次
+      (function () {
+        var APP_VERSION = '__BUILD_VERSION__';
+        try {
+          var KEY = 'family.app.version';
+          var cached = localStorage.getItem(KEY);
+          if (cached && cached !== APP_VERSION) {
+            // 版本已更新，自动强制刷新一次以加载最新代码
+            localStorage.setItem(KEY, APP_VERSION);
+            if (!sessionStorage.getItem('family.versionReloaded')) {
+              sessionStorage.setItem('family.versionReloaded', '1');
+              location.reload();
+            }
+          } else {
+            localStorage.setItem(KEY, APP_VERSION);
+          }
+        } catch (e) {
+          /* ignore */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
