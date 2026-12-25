@@ -7,7 +7,8 @@
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
     'Microsoft YaHei', sans-serif;
-  background: #f5f6f8;
+  /* 页面底色：淡青灰，比纯白更柔和 */
+  background: #eef2f8;
   color: #1a1a1a;
 }
 
@@ -233,6 +234,12 @@ body {
 .tree-area {
   flex: 1;
   min-width: 0;
+  /* 族谱画布背景：淡蓝到淡金的柔和渐变，让白色节点和连线更突出 */
+  background-color: #f7f9fc;
+  background-image:
+    radial-gradient(circle at 15% 0%, rgba(74, 126, 224, 0.12), transparent 55%),
+    radial-gradient(circle at 85% 100%, rgba(240, 160, 32, 0.12), transparent 55%),
+    linear-gradient(180deg, #fdfefe 0%, #eef4fc 100%);
   /* 关键：禁用浏览器默认双指手势（页面缩放/返回），让双指捏合完全交给画布，缩放更流畅 */
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
