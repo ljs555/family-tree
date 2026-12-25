@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Graph, register, ExtensionCategory, BaseLayout } from '@antv/g6'
 import { buildGraphData } from './graphData'
 
+// 缩放范围：与 graph 的 zoomRange 保持一致，滚轮缩放时也用它做上下限
+const ZOOM_MIN = 0.25
+const ZOOM_MAX = 3
+
 // 自定义"固定坐标"布局：直接把节点数据里已有的 style.x / style.y 原样返回。
 // 坐标已在 buildGraphData 里算好（夫妻同层并排）。
 class FixedLayout extends BaseLayout {
@@ -50,6 +54,7 @@ export default function FamilyTree({ data, onSelectPerson }) {
 
     let graph
     let handleResize
+    let handleWheel
     let resizeObserver
 
     try {
@@ -102,19 +107,32 @@ export default function FamilyTree({ data, onSelectPerson }) {
         },
         behaviors: [
           'drag-canvas',
-          // zoom-canvas 显式开启双指(pinch) + 滚轮(wheel)缩放，适配手机双指缩放
-          // sensitivity 调低，缩放步长更细腻、视觉更平滑
-          { type: 'zoom-canvas', trigger: ['pinch', 'wheel'], sensitivity: 0.6 },
+          // 双指(pinch)缩放交给 G6：注意 G6 的 trigger 数组只要包含 pinch，
+          // 就只绑定双指而不会绑定滚轮，所以滚轮缩放另写监听（见下面的 handleWheel）
+          { type: 'zoom-canvas', trigger: ['pinch'], sensitivity: 0.6 },
           // 注意：不启用 drag-element，节点固定不可拖动
         ],
         // 限制缩放范围，避免放大到过大导致重绘开销剧增、卡顿
-        zoomRange: [0.25, 3],
+        zoomRange: [ZOOM_MIN, ZOOM_MAX],
         // 移动端开启更高性能的渲染：关闭阴影等（在 node 配置里已按 isMobile 处理）
       })
 
       graph.on('node:click', (evt) => {
         onSelectPerson?.(evt.target.id)
       })
+
+      // 鼠标滚轮缩放：以鼠标所在位置为缩放中心，指数步长让每一格滚轮的缩放幅度一致
+      handleWheel = (e) => {
+        e.preventDefault()
+        const rect = containerRef.current.getBoundingClientRect()
+        const current = graph.getZoom()
+        // deltaY > 0（向下滚）→ 缩小；系数 0.0015 时一格滚轮约放大/缩小 16%
+        const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, current * Math.exp(-e.deltaY * 0.0015)))
+        if (next === current) return
+        // 注意：G6 的缩放中心 origin 必须是数组 [x, y]（内部按 [0]/[1] 取值），传对象会得到 NaN
+        graph.zoomTo(next, false, [e.clientX - rect.left, e.clientY - rect.top])
+      }
+      containerRef.current.addEventListener('wheel', handleWheel, { passive: false })
 
       graph.render()
       graphRef.current = graph
@@ -152,6 +170,9 @@ export default function FamilyTree({ data, onSelectPerson }) {
     return () => {
       if (resizeObserver) resizeObserver.disconnect()
       if (handleResize) window.removeEventListener('resize', handleResize)
+      if (handleWheel && containerRef.current) {
+        containerRef.current.removeEventListener('wheel', handleWheel)
+      }
       if (graph) graph.destroy()
       graphRef.current = null
     }
