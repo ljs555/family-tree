@@ -1,0 +1,65 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>G6 manual coord test</title></head>
+<body>
+<div id="c" style="width:800px;height:600px;border:1px solid #ccc"></div>
+<div id="log" style="font-family:monospace;margin-top:10px"></div>
+<script type="module">
+import { Graph, register, ExtensionCategory, BaseLayout } from '/node_modules/@antv/g6/dist/g6.min.js';
+const log = (m) => { document.getElementById('log').innerHTML += m + '<br>'; };
+log('import ok');
+
+class FixedLayout extends BaseLayout {
+  id = 'fixed-layout';
+  async execute(data) {
+    const { nodes = [] } = data;
+    return {
+      nodes: nodes.map((n) => ({ id: n.id, style: { x: n.style?.x ?? 0, y: n.style?.y ?? 0 } })),
+      edges: (data.edges || []).map((e) => ({ id: e.id, source: e.source, target: e.target })),
+    };
+  }
+}
+register(ExtensionCategory.LAYOUT, 'fixed-layout', FixedLayout);
+log('register ok');
+
+const graph = new Graph({
+  container: 'c',
+  width: 800, height: 600,
+  data: {
+    nodes: [
+      { id: 'a', data: { name: '夫A' }, style: { x: 100, y: 100 } },
+      { id: 'b', data: { name: '妻B' }, style: { x: 250, y: 100 } },
+      { id: 'c', data: { name: '子C' }, style: { x: 175, y: 250 } },
+    ],
+    edges: [
+      { id: 'e1', source: 'a', target: 'b', data: { kind: 'spouse' } },
+      { id: 'e2', source: 'a', target: 'c', data: { kind: 'child' } },
+    ],
+  },
+  layout: { type: 'fixed-layout' },
+  node: {
+    type: 'rect',
+    style: {
+      size: [80, 40],
+      labelText: (d) => d.data?.name,
+      labelFill: '#fff',
+      fill: '#4a7ee0',
+    },
+  },
+  edge: { type: 'polyline' },
+  behaviors: ['drag-canvas', 'zoom-canvas'],
+  autoFit: 'view',
+});
+
+try {
+  graph.render();
+  log('render ok');
+  const nd = graph.getNodeData();
+  log('nodes after render: ' + JSON.stringify(nd.map(n => ({id:n.id, x:n.style?.x, y:n.style?.y}))));
+} catch (e) {
+  log('RENDER ERROR: ' + e.message);
+  log(e.stack);
+}
+</script>
+</body>
+</html>

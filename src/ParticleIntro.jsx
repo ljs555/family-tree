@@ -1,0 +1,229 @@
+import { useEffect, useRef } from 'react'
+
+// 3D 粒子特效开场动画：族谱中每个人的名字作为"粒子"，
+// 在三维空间中旋转、聚散，最终聚成一棵家族树的形态。
+// 零依赖，纯 Canvas 实现。播放完 onDone 回调，回归族谱树。
+export default function ParticleIntro({ persons = [], onDone }) {
+  const canvasRef = useRef(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+
+    let w = (canvas.width = canvas.clientWidth)
+    let h = (canvas.height = canvas.clientHeight)
+
+    const DPR = Math.min(window.devicePixelRatio || 1, 2)
+    canvas.width = w * DPR
+    canvas.height = h * DPR
+    ctx.scale(DPR, DPR)
+
+    // 族谱成员名字作为粒子
+    const names = persons.map((p) => p.name || '?').filter(Boolean)
+    const COUNT = names.length || 1
+
+    // 彩色点缀粒子（科技感光点）：环绕、闪烁，颜色丰富
+    const SPARK_COUNT = Math.min(1500, Math.floor((w * h) / 600))
+    const sparks = []
+    const sparkHues = [195, 215, 260, 285, 320, 45, 150, 180] // 青、蓝、紫、品红、金、绿等
+    for (let i = 0; i < SPARK_COUNT; i++) {
+      sparks.push({
+        x: (Math.random() - 0.5) * 1600,
+        y: (Math.random() - 0.5) * 1600,
+        z: (Math.random() - 0.5) * 1600,
+        hue: sparkHues[Math.floor(Math.random() * sparkHues.length)],
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.5 + Math.random() * 1.5,
+        size: 0.6 + Math.random() * 2.2,
+      })
+    }
+
+    // 计算世代范围，用于分层聚成树
+    const gens = persons.map((p) => p.generation || 1)
+    const minGen = Math.min(...gens)
+    const maxGen = Math.max(...gens)
+
+    // 3D 名字粒子：初始随机散布，颜色更丰富（青蓝紫金）
+    const nameHues = [195, 210, 230, 255, 280, 320, 45]
+    const pts = names.map((name, i) => ({
+      name,
+      x: (Math.random() - 0.5) * 1300,
+      y: (Math.random() - 0.5) * 1300,
+      z: (Math.random() - 0.5) * 1300,
+      hue: nameHues[i % nameHues.length],
+      phase: Math.random() * Math.PI * 2,
+    }))
+
+    // 目标位置：按世代分层，聚成"家族树"——
+    // 祖辈在顶部，后代在下方；同层成员沿水平轴左右展开。
+    const genCount = maxGen - minGen + 1
+    const byGen = {}
+    persons.forEach((p) => {
+      const g = p.generation || 1
+      ;(byGen[g] = byGen[g] || []).push(p)
+    })
+
+    const targets = pts.map((pt, i) => {
+      const person = persons[i]
+      const g = person.generation || 1
+      const siblings = byGen[g] || []
+      const idx = siblings.findIndex((s) => s.id === person.id)
+      const n = siblings.length
+      // 世代越高（数字越小）越靠上；y 范围覆盖树冠到树根
+      const gy = ((maxGen - g) / Math.max(1, genCount - 1)) * 760 - 380
+      // 同层沿 X 均匀展开，越往下层人数越多、间距越小
+      const spread = 120 + (maxGen - g) * 40
+      const gx = n > 1 ? (idx / (n - 1) - 0.5) * spread : 0
+      return {
+        x: gx,
+        y: gy,
+        z: (Math.random() - 0.5) * 60,
+      }
+    })
+
+    let raf = 0
+    let start = performance.now()
+    const DURATION = 5200 // 总时长 5.2 秒
+
+    const render = (now) => {
+      const t = now - start
+      const progress = Math.min(1, t / DURATION)
+
+      ctx.clearRect(0, 0, w, h)
+
+      // 背景径向渐变
+      const bg = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7)
+      bg.addColorStop(0, '#10182b')
+      bg.addColorStop(1, '#050810')
+      ctx.fillStyle = bg
+      ctx.fillRect(0, 0, w, h)
+
+      // 三维旋转角度（聚拢前转动明显，聚拢后趋于静止）
+      const rotY = (now * 0.00022) % (Math.PI * 2)
+      const rotX = Math.sin(now * 0.00018) * 0.35
+
+      // 聚散缓动：先持续散开旋转，后明显聚成家族树
+      const gather = progress < 0.5 ? 0 : (progress - 0.5) / 0.5
+      const ease = 1 - Math.pow(1 - gather, 3)
+
+      const cx = w / 2
+      const cy = h / 2
+      const scale = Math.min(w, h) / 900
+      const focal = 500 // 透视焦距
+
+      // ---- 彩色点缀粒子（背景星空/星云，始终环绕旋转、闪烁） ----
+      // 用 lighter 叠加发光，性能远高于 shadowBlur
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      const sparkRotY = (now * 0.00035) % (Math.PI * 2)
+      const sparkCos = Math.cos(sparkRotY)
+      const sparkSin = Math.sin(sparkRotY)
+      for (let i = 0; i < SPARK_COUNT; i++) {
+        const sp = sparks[i]
+        const rx = sp.x * sparkCos - sp.z * sparkSin
+        const rz = sp.x * sparkSin + sp.z * sparkCos
+        // 缓慢上下漂移
+        const py = sp.y + Math.sin(now * 0.0004 * sp.speed + sp.phase) * 80
+        const pz = rz + Math.cos(now * 0.0003 * sp.speed + sp.phase) * 60
+        const px = rx
+
+        const s = focal / (focal + pz)
+        const sx = cx + px * s * scale
+        const sy = cy + py * s * scale
+
+        // 闪烁：亮度随时间正弦变化
+        const twinkle = 0.5 + 0.5 * Math.sin(now * 0.004 * sp.speed + sp.phase)
+        const alpha = (0.25 + 0.75 * twinkle) * Math.min(1, s)
+        const size = Math.max(0.4, sp.size * s)
+
+        ctx.fillStyle = `hsla(${sp.hue}, 95%, 70%, ${alpha})`
+        ctx.beginPath()
+        ctx.arc(sx, sy, size, 0, Math.PI * 2)
+        ctx.fill()
+        // 偶尔画一个更大的光点提升层次
+        if (sp.size > 2.2) {
+          ctx.fillStyle = `hsla(${sp.hue}, 90%, 80%, ${alpha * 0.4})`
+          ctx.beginPath()
+          ctx.arc(sx, sy, size * 2.6, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+      ctx.restore()
+
+      for (let i = 0; i < COUNT; i++) {
+        const p = pts[i]
+        const tg = targets[i]
+
+        // 基础旋转
+        const cx0 = p.x
+        const cz0 = p.z
+        const rx = cx0 * Math.cos(rotY) - cz0 * Math.sin(rotY)
+        const rz = cx0 * Math.sin(rotY) + cz0 * Math.cos(rotY)
+        let py = p.y * Math.cos(rotX) - rz * Math.sin(rotX)
+        let pz = p.y * Math.sin(rotX) + rz * Math.cos(rotX)
+        let px = rx
+
+        // 向家族树目标位置插值
+        px += (tg.x - px) * ease
+        py += (tg.y - py) * ease
+        pz += (tg.z - pz) * ease
+
+        // 透视投影
+        const s = focal / (focal + pz)
+        const sx = cx + px * s * scale
+        const sy = cy + py * s * scale
+
+        // 字号与亮度随深度变化
+        const fontSize = Math.max(10, 20 * s * (0.8 + 0.2 * Math.sin(now * 0.002 + p.phase)))
+        const alpha = Math.min(1, 0.4 + s * 0.6)
+
+        ctx.font = `600 ${fontSize}px 'PingFang SC', 'Microsoft YaHei', sans-serif`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+
+        // 双层光晕：外层柔光 + 内层强光，增强科技感
+        ctx.shadowColor = `hsla(${p.hue}, 95%, 65%, ${alpha})`
+        ctx.shadowBlur = 20 * s
+        ctx.fillStyle = `hsla(${p.hue}, 80%, 70%, ${alpha * 0.85})`
+        ctx.fillText(p.name, sx, sy)
+        ctx.shadowBlur = 8 * s
+        ctx.fillStyle = `hsla(${p.hue}, 90%, 82%, ${alpha})`
+        ctx.fillText(p.name, sx, sy)
+
+        ctx.shadowBlur = 0
+      }
+
+      // 进度 < 1 继续，否则结束
+      if (progress < 1) {
+        raf = requestAnimationFrame(render)
+      } else {
+        onDone()
+      }
+    }
+
+    raf = requestAnimationFrame(render)
+
+    const onResize = () => {
+      w = canvas.clientWidth
+      h = canvas.clientHeight
+      canvas.width = w * DPR
+      canvas.height = h * DPR
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0)
+    }
+    window.addEventListener('resize', onResize)
+
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('resize', onResize)
+    }
+  }, [persons, onDone])
+
+  return (
+    <div className="particle-intro">
+      <canvas ref={canvasRef} className="particle-canvas" />
+      <div className="particle-title">家族族谱</div>
+      <div className="particle-sub">血脉相连 · 源远流长</div>
+    </div>
+  )
+}
