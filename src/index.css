@@ -137,6 +137,9 @@ body {
 .tree-area {
   flex: 1;
   min-width: 0;
+  /* 关键：禁用浏览器默认双指手势（页面缩放/返回），让双指捏合完全交给画布，缩放更流畅 */
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* 空树状态提示 */

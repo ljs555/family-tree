@@ -64,10 +64,15 @@ export default function FamilyTree({ data, onSelectPerson }) {
     try {
       const { nodes, edges } = buildGraphData(data)
 
+      // 移动端检测：手机降低设备像素比 + 关闭节点阴影，提升缩放流畅度
+      const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || containerRef.current.clientWidth < 520
+
       graph = new Graph({
         container: containerRef.current,
         width: containerRef.current.clientWidth,
         height: containerRef.current.clientHeight,
+        // 移动端降低 DPR，大幅减少像素填充，缩放更流畅
+        devicePixelRatio: isMobile ? 1 : Math.min(window.devicePixelRatio || 2, 2),
         data: { nodes, edges },
         layout: {
           type: 'fixed-layout',
@@ -86,9 +91,10 @@ export default function FamilyTree({ data, onSelectPerson }) {
             fill: (d) => (d.data?.gender === '女' ? '#e0568a' : '#4a7ee0'),
             stroke: '#fff',
             lineWidth: 2,
-            shadowColor: 'rgba(0,0,0,0.15)',
-            shadowBlur: 6,
-            shadowOffsetY: 2,
+            // 移动端关闭阴影，桌面端保留（阴影在缩放重绘时开销较大）
+            shadowColor: isMobile ? 'transparent' : 'rgba(0,0,0,0.15)',
+            shadowBlur: isMobile ? 0 : 6,
+            shadowOffsetY: isMobile ? 0 : 2,
             cursor: 'pointer',
           },
         },
