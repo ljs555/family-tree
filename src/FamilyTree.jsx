@@ -29,21 +29,12 @@ class FixedLayout extends BaseLayout {
 register(ExtensionCategory.LAYOUT, 'fixed-layout', FixedLayout)
 
 // 根据屏幕宽度适配视图：
-// - 桌面端：fitCenter 让整棵树居中完整显示
-// - 手机端：内容较宽时仍缩小到完整可见，但设置一个最小缩放，避免文字过小
-function fitViewForScreen(graph, containerWidth) {
+// 首次加载让整棵树完整居中显示，自适应任意屏幕（含手机）。
+// 用户随后可手动双指/滚轮缩放查看细节。
+function fitViewForScreen(graph) {
   if (!graph) return
   try {
     graph.fitCenter()
-    // 小屏（手机）下，若缩得过小则限制最小缩放，保证节点文字可读
-    if (containerWidth > 0 && containerWidth < 520) {
-      const current = graph.getZoom()
-      const MIN_ZOOM = 0.6
-      if (current < MIN_ZOOM) {
-        graph.zoomTo(MIN_ZOOM)
-        graph.fitCenter()
-      }
-    }
   } catch (e) {
     /* ignore */
   }
@@ -114,7 +105,7 @@ export default function FamilyTree({ data, onSelectPerson }) {
           // zoom-canvas 显式开启双指(pinch) + 滚轮(wheel)缩放，适配手机双指缩放
           // sensitivity 调低，缩放步长更细腻、视觉更平滑
           { type: 'zoom-canvas', trigger: ['pinch', 'wheel'], sensitivity: 0.6 },
-          'drag-element',
+          // 注意：不启用 drag-element，节点固定不可拖动
         ],
         // 限制缩放范围，避免放大到过大导致重绘开销剧增、卡顿
         zoomRange: [0.25, 3],
@@ -131,7 +122,7 @@ export default function FamilyTree({ data, onSelectPerson }) {
       // 手动坐标渲染后，适配视图
       setTimeout(() => {
         try {
-          fitViewForScreen(graph, containerRef.current.clientWidth)
+          fitViewForScreen(graph)
         } catch (e) {
           console.warn('fitView warn', e)
         }
@@ -141,7 +132,7 @@ export default function FamilyTree({ data, onSelectPerson }) {
         if (containerRef.current) {
           graph.setSize(containerRef.current.clientWidth, containerRef.current.clientHeight)
           // 尺寸变化后重新适配视图
-          fitViewForScreen(graph, containerRef.current.clientWidth)
+          fitViewForScreen(graph)
         }
       }
       window.addEventListener('resize', handleResize)

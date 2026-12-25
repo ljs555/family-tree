@@ -134,6 +134,65 @@ body {
   overflow: hidden;
 }
 
+/* ===== 族谱页签栏（多页族谱树切换） ===== */
+.tree-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: #fff;
+  border-bottom: 1px solid #e5e7eb;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+  flex-shrink: 0;
+}
+
+.tree-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: #555;
+  background: #f3f4f6;
+  border: 1px solid transparent;
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.tree-tab:hover {
+  background: #eef4ff;
+  color: #3a6cd0;
+}
+
+.tree-tab.active {
+  background: #4a7ee0;
+  color: #fff;
+  border-color: #4a7ee0;
+  font-weight: 600;
+}
+
+.tree-tab-count {
+  display: inline-block;
+  min-width: 18px;
+  height: 18px;
+  line-height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.12);
+  color: inherit;
+}
+
+.tree-tab.active .tree-tab-count {
+  background: rgba(255, 255, 255, 0.28);
+}
+
 .tree-area {
   flex: 1;
   min-width: 0;

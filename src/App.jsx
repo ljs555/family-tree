@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
+import { useState, useMemo, useCallback, useEffect } from 'react'
 import FamilyTree from './FamilyTree'
 import PersonDetail from './PersonDetail'
 import PersonForm from './PersonForm'
@@ -12,7 +12,7 @@ const genId = () => 'p' + Math.random().toString(36).slice(2, 8)
 // 固定账号列表：账号、密码、角色（本地版直接内联，避免依赖被锁的 store 配置）
 const ACCOUNTS = [
   { account: 'admin', password: '123456', role: 'admin', label: '管理员' },
-  { account: 'member', password: '123456', role: 'viewer', label: '只读成员' },
+  { account: 'lushi', password: '123456', role: 'viewer', label: '只读成员' },
 ]
 
 function verifyAccount(account, password) {
@@ -57,14 +57,14 @@ export default function App() {
   // 待删除的人物 id（用于自定义确认弹窗）
   const [pendingDelete, setPendingDelete] = useState(null)
 
-  // 启动时加载族谱数据：优先云端，其次本地缓存，最后示例数据
+  // 启动时加载族谱数据（多份族谱模型 { trees, activeTreeId }）
   const [loading, setLoading] = useState(true)
   useEffect(() => {
     let cancelled = false
     ;(async () => {
-      const tree = await loadTree({ seed: sampleData })
+      const model = await loadTree({ seed: sampleData })
       if (!cancelled) {
-        setData(tree)
+        setData(model)
         setLoading(false)
       }
     })()
@@ -73,11 +73,7 @@ export default function App() {
     }
   }, [])
 
-  // 数据变化时持久化到云端（云端失败时自动降级本地缓存，不阻塞 UI）
-  const dataRef = useRef(data)
-  useEffect(() => {
-    dataRef.current = data
-  }, [data])
+  // 数据变化时持久化（降级本地缓存，不阻塞 UI）
   useEffect(() => {
     if (data && !loading) {
       saveTree(data)
@@ -88,19 +84,29 @@ export default function App() {
     setSelectedId(id)
   }, [])
 
+  // 当前激活的族谱树（"页"）
+  const activeTree = useMemo(() => {
+    if (!data) return null
+    return data.trees.find((t) => t.id === data.activeTreeId) || data.trees[0] || null
+  }, [data])
+
+  // 当前激活树的 persons / marriages（传给 FamilyTree、表单等）
+  const activePersons = activeTree?.persons || []
+  const activeMarriages = activeTree?.marriages || []
+
   // 注意：所有 Hooks 必须在条件 return 之前调用
   const personById = useMemo(() => {
     const m = {}
-    ;(data?.persons || []).forEach((p) => (m[p.id] = p))
+    activePersons.forEach((p) => (m[p.id] = p))
     return m
-  }, [data])
+  }, [activePersons])
 
   const selectedPerson = selectedId ? personById[selectedId] : null
 
   const searchResults = useMemo(() => {
     if (!search.trim()) return []
-    return (data?.persons || []).filter((p) => p.name.includes(search.trim()))
-  }, [search, data])
+    return activePersons.filter((p) => p.name.includes(search.trim()))
+  }, [search, activePersons])
 
   // 当前账号权限角色：admin 可编辑，viewer 只读
   const role = useMemo(() => {
@@ -199,7 +205,7 @@ export default function App() {
           </button>
 
           <p className="login-foot">
-            只读账号 member · 密码 123456
+            只读账号 lushi · 密码 123456
           </p>
         </div>
       </div>
@@ -208,14 +214,20 @@ export default function App() {
 
   // 登录成功后的 3D 粒子特效开场，结束后回归族谱树
   if (showIntro) {
-    return <ParticleIntro persons={data.persons} onDone={() => setShowIntro(false)} />
+    return <ParticleIntro persons={activePersons} onDone={() => setShowIntro(false)} />
   }
 
   const handleSavePerson = (form) => {
-    if (!canEdit) return
+    if (!canEdit || !activeTree) return
     setData((prev) => {
-      const persons = [...prev.persons]
-      const marriages = prev.marriages.map((m) => ({ ...m, children: [...m.children] }))
+      const trees = prev.trees.map((t) =>
+        t.id === activeTree.id
+          ? { ...t, persons: [...t.persons], marriages: t.marriages.map((m) => ({ ...m, children: [...m.children] })) }
+          : t
+      )
+      const tree = trees.find((t) => t.id === activeTree.id)
+      const persons = tree.persons
+      const marriages = tree.marriages
       if (form.id) {
         // 编辑
         const idx = persons.findIndex((p) => p.id === form.id)
@@ -265,8 +277,10 @@ export default function App() {
             })
           }
         }
+        // 若新增的是第一个人物，且 rootId 为空，则设其为根
+        if (!tree.rootId) tree.rootId = newPerson.id
       }
-      return { ...prev, persons, marriages }
+      return { ...prev, trees }
     })
     setEditingPerson(null)
     setShowAddForm(false)
@@ -299,13 +313,20 @@ export default function App() {
 
   const confirmDelete = () => {
     const id = pendingDelete
-    if (!id) return
+    if (!id || !activeTree) return
     setData((prev) => ({
       ...prev,
-      persons: prev.persons.filter((p) => p.id !== id),
-      marriages: prev.marriages
-        .map((m) => ({ ...m, children: m.children.filter((c) => c !== id) }))
-        .filter((m) => m.husbandId !== id && m.wifeId !== id),
+      trees: prev.trees.map((t) =>
+        t.id === activeTree.id
+          ? {
+              ...t,
+              persons: t.persons.filter((p) => p.id !== id),
+              marriages: t.marriages
+                .map((m) => ({ ...m, children: m.children.filter((c) => c !== id) }))
+                .filter((m) => m.husbandId !== id && m.wifeId !== id),
+            }
+          : t
+      ),
     }))
     setSelectedId(null)
     setPendingDelete(null)
@@ -313,6 +334,30 @@ export default function App() {
 
   const cancelDelete = () => {
     setPendingDelete(null)
+  }
+
+  // 新增一页族谱树
+  const handleAddTree = () => {
+    if (!canEdit) return
+    const newTree = {
+      id: 't' + genId(),
+      title: `族谱 ${(data?.trees?.length || 0) + 1}`,
+      rootId: null,
+      persons: [],
+      marriages: [],
+    }
+    setData((prev) => ({
+      trees: [...(prev.trees || []), newTree],
+      activeTreeId: newTree.id,
+    }))
+    setSelectedId(null)
+  }
+
+  // 切换当前激活的族谱树（页签）
+  const handleSwitchTree = (treeId) => {
+    setData((prev) => ({ ...prev, activeTreeId: treeId }))
+    setSelectedId(null)
+    setSearch('')
   }
 
   return (
@@ -343,8 +388,8 @@ export default function App() {
             {canEdit ? '管理员' : '只读'}
           </span>
           {canEdit && (
-            <button className="btn-primary" onClick={() => setShowAddForm(true)}>
-              + 新增人物
+            <button className="btn-primary" onClick={handleAddTree}>
+              + 新增族谱
             </button>
           )}
           <button className="btn-logout" onClick={handleLogout}>
@@ -353,19 +398,40 @@ export default function App() {
         </div>
       </header>
 
+      {/* 族谱页签栏：切换 / 新增多页族谱树 */}
+      {data.trees.length > 0 && (
+        <div className="tree-tabs">
+          {data.trees.map((t) => (
+            <div
+              key={t.id}
+              className={`tree-tab ${t.id === data.activeTreeId ? 'active' : ''}`}
+              onClick={() => handleSwitchTree(t.id)}
+            >
+              {t.title}
+              {t.persons.length > 0 && <span className="tree-tab-count">{t.persons.length}</span>}
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="main">
         <div className="tree-area">
-          {data.persons.length === 0 ? (
+          {activePersons.length === 0 ? (
             <div className="empty-tree">
               <div className="empty-icon">🌳</div>
-              <h3>你的族谱还是空的</h3>
-              <p>点击右上角「+ 新增人物」，开始录入你的第一位家族成员</p>
-              <button className="btn-primary" onClick={() => setShowAddForm(true)}>
-                + 新增第一个人物
-              </button>
+              <h3>这页族谱还是空的</h3>
+              <p>点击右上角「+ 新增人物」，开始录入家族成员</p>
+              {canEdit && (
+                <button className="btn-primary" onClick={() => setShowAddForm(true)}>
+                  + 新增第一个人物
+                </button>
+              )}
             </div>
           ) : (
-            <FamilyTree data={data} onSelectPerson={handleSelectPerson} />
+            <FamilyTree
+              data={{ rootId: activeTree?.rootId, persons: activePersons, marriages: activeMarriages }}
+              onSelectPerson={handleSelectPerson}
+            />
           )}
         </div>
 
@@ -383,7 +449,7 @@ export default function App() {
 
       {showAddForm && (
         <PersonForm
-          persons={data.persons}
+          persons={activePersons}
           preset={addChildPreset}
           onSave={handleSavePerson}
           onCancel={handleCancelForm}
@@ -393,7 +459,7 @@ export default function App() {
       {editingPerson && (
         <PersonForm
           person={editingPerson}
-          persons={data.persons}
+          persons={activePersons}
           onSave={handleSavePerson}
           onCancel={handleCancelForm}
         />
