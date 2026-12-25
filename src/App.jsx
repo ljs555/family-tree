@@ -56,6 +56,8 @@ export default function App() {
   const [showIntro, setShowIntro] = useState(false)
   // 待删除的人物 id（用于自定义确认弹窗）
   const [pendingDelete, setPendingDelete] = useState(null)
+  // 待删除的族谱树 id（用于确认弹窗）
+  const [pendingDeleteTree, setPendingDeleteTree] = useState(null)
 
   // 启动时加载族谱数据（多份族谱模型 { trees, activeTreeId }）
   const [loading, setLoading] = useState(true)
@@ -360,6 +362,34 @@ export default function App() {
     setSearch('')
   }
 
+  // 请求删除族谱树
+  const handleDeleteTree = (treeId) => {
+    if (!canEdit) return
+    setPendingDeleteTree(treeId)
+  }
+
+  // 确认删除族谱树
+  const confirmDeleteTree = () => {
+    const treeId = pendingDeleteTree
+    if (!treeId) return
+    setData((prev) => {
+      const trees = prev.trees.filter((t) => t.id !== treeId)
+      // 若删除的是当前激活页，则切换到剩余的第一页
+      let activeTreeId = prev.activeTreeId
+      if (activeTreeId === treeId) {
+        activeTreeId = trees[0]?.id || null
+      }
+      return { trees, activeTreeId }
+    })
+    setSelectedId(null)
+    setSearch('')
+    setPendingDeleteTree(null)
+  }
+
+  const cancelDeleteTree = () => {
+    setPendingDeleteTree(null)
+  }
+
   return (
     <div className="app">
       <header className="app-header">
@@ -398,7 +428,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* 族谱页签栏：切换 / 新增多页族谱树 */}
+      {/* 族谱页签栏：切换 / 新增 / 删除多页族谱树 */}
       {data.trees.length > 0 && (
         <div className="tree-tabs">
           {data.trees.map((t) => (
@@ -407,8 +437,17 @@ export default function App() {
               className={`tree-tab ${t.id === data.activeTreeId ? 'active' : ''}`}
               onClick={() => handleSwitchTree(t.id)}
             >
-              {t.title}
+              <span className="tree-tab-label">{t.title}</span>
               {t.persons.length > 0 && <span className="tree-tab-count">{t.persons.length}</span>}
+              {canEdit && data.trees.length > 1 && (
+                <button
+                  className="tree-tab-close"
+                  onClick={(e) => { e.stopPropagation(); handleDeleteTree(t.id) }}
+                  title="删除此族谱"
+                >
+                  ×
+                </button>
+              )}
             </div>
           ))}
         </div>
@@ -473,6 +512,19 @@ export default function App() {
             <div className="confirm-actions">
               <button className="btn-ghost" onClick={cancelDelete}>取消</button>
               <button className="btn-danger" onClick={confirmDelete}>删除</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pendingDeleteTree && (
+        <div className="confirm-overlay">
+          <div className="confirm-dialog">
+            <h3>确认删除族谱</h3>
+            <p>确定删除这页族谱？其中的所有人物和关系都会被永久删除，且无法恢复。</p>
+            <div className="confirm-actions">
+              <button className="btn-ghost" onClick={cancelDeleteTree}>取消</button>
+              <button className="btn-danger" onClick={confirmDeleteTree}>删除</button>
             </div>
           </div>
         </div>
