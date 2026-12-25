@@ -71,8 +71,8 @@ export default function FamilyTree({ data, onSelectPerson }) {
         container: containerRef.current,
         width: containerRef.current.clientWidth,
         height: containerRef.current.clientHeight,
-        // 移动端降低 DPR，大幅减少像素填充，缩放更流畅
-        devicePixelRatio: isMobile ? 1 : Math.min(window.devicePixelRatio || 2, 2),
+        // DPR：移动端用 1.5 折中（兼顾文字清晰度与缩放流畅度），桌面端最高 2
+        devicePixelRatio: isMobile ? 1.5 : Math.min(window.devicePixelRatio || 2, 2),
         data: { nodes, edges },
         layout: {
           type: 'fixed-layout',
@@ -85,8 +85,9 @@ export default function FamilyTree({ data, onSelectPerson }) {
             radius: 8,
             labelText: (d) => d.data?.name ?? d.label ?? d.id,
             labelFill: '#fff',
-            labelFontSize: 13,
-            labelFontWeight: 600,
+            // 手机端字号略大、字重更粗，提升文字清晰度
+            labelFontSize: isMobile ? 14 : 13,
+            labelFontWeight: 700,
             labelPlacement: 'center',
             fill: (d) => (d.data?.gender === '女' ? '#e0568a' : '#4a7ee0'),
             stroke: '#fff',
