@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Graph, register, ExtensionCategory, BaseLayout } from '@antv/g6'
-import { buildGraphData } from './graphData'
+import { buildGraphData, NODE_W, NODE_H } from './graphData'
 
 // 缩放范围：与 graph 的 zoomRange 保持一致，滚轮缩放时也用它做上下限
 const ZOOM_MIN = 0.25
@@ -32,16 +32,38 @@ class FixedLayout extends BaseLayout {
 
 register(ExtensionCategory.LAYOUT, 'fixed-layout', FixedLayout)
 
-// 根据屏幕宽度适配视图：
-// 首次加载让整棵树完整居中显示，自适应任意屏幕（含手机）。
-// 用户随后可手动双指/滚轮缩放查看细节。
-function fitViewForScreen(graph) {
-  if (!graph) return
-  try {
-    graph.fitCenter()
-  } catch (e) {
-    /* ignore */
-  }
+// 算出所有节点的内容包围盒（图坐标系），用于自适应缩放
+function getContentBBox(nodes) {
+  if (!nodes.length) return null
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  nodes.forEach((n) => {
+    const x = n.style?.x ?? 0
+    const y = n.style?.y ?? 0
+    minX = Math.min(minX, x - NODE_W / 2)
+    maxX = Math.max(maxX, x + NODE_W / 2)
+    minY = Math.min(minY, y - NODE_H / 2)
+    maxY = Math.max(maxY, y + NODE_H / 2)
+  })
+  return { minX, minY, maxX, maxY }
+}
+
+// 自适应视图：按画布尺寸算出能完整显示整棵树的缩放比例，再平移把内容居中。
+// 说明：手动坐标 + 固定布局下 G6 的 fitView/fitCenter 不生效，所以自己算缩放和位移。
+async function fitViewForScreen(graph, bbox, width, height) {
+  if (!graph || !bbox || !width || !height) return
+  const padding = 32
+  const bw = bbox.maxX - bbox.minX
+  const bh = bbox.maxY - bbox.minY
+  if (!bw || !bh) return
+  // 只缩小不放大（上限 1），避免人少时被拉得过大
+  const zoom = Math.max(ZOOM_MIN, Math.min((width - padding * 2) / bw, (height - padding * 2) / bh, 1))
+  await graph.zoomTo(zoom, false, [width / 2, height / 2])
+  // getViewportByCanvas 只接受数组坐标 [x, y]
+  const center = graph.getViewportByCanvas([(bbox.minX + bbox.maxX) / 2, (bbox.minY + bbox.maxY) / 2])
+  await graph.translateBy([width / 2 - center[0], height / 2 - center[1]], false)
 }
 
 export default function FamilyTree({ data, onSelectPerson }) {
@@ -59,6 +81,8 @@ export default function FamilyTree({ data, onSelectPerson }) {
 
     try {
       const { nodes, edges } = buildGraphData(data)
+      // 内容包围盒（用于渲染后的自适应缩放）
+      const bbox = getContentBBox(nodes)
 
       // 移动端检测：手机降低设备像素比 + 关闭节点阴影，提升缩放流畅度
       const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || containerRef.current.clientWidth < 520
@@ -137,20 +161,23 @@ export default function FamilyTree({ data, onSelectPerson }) {
       graph.render()
       graphRef.current = graph
 
-      // 手动坐标渲染后，适配视图
+      // 手动坐标渲染后，适配视图（整棵树缩放至完整可见并居中）
       setTimeout(() => {
-        try {
-          fitViewForScreen(graph)
-        } catch (e) {
-          console.warn('fitView warn', e)
-        }
+        fitViewForScreen(
+          graph,
+          bbox,
+          containerRef.current.clientWidth,
+          containerRef.current.clientHeight
+        ).catch((e) => console.warn('fitView warn', e))
       }, 30)
 
       handleResize = () => {
         if (containerRef.current) {
-          graph.setSize(containerRef.current.clientWidth, containerRef.current.clientHeight)
+          const w = containerRef.current.clientWidth
+          const h = containerRef.current.clientHeight
+          graph.setSize(w, h)
           // 尺寸变化后重新适配视图
-          fitViewForScreen(graph)
+          fitViewForScreen(graph, bbox, w, h).catch((e) => console.warn('fitView warn', e))
         }
       }
       window.addEventListener('resize', handleResize)

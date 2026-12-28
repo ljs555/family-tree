@@ -2,8 +2,8 @@
 // 核心：夫妻同一层（y 相同、水平并排），子女在父母下方
 // 布局单位是「家庭」（丈夫 + 妻子），未成婚的人作为单人家庭
 
-const NODE_W = 76
-const NODE_H = 40
+export const NODE_W = 76
+export const NODE_H = 40
 const SPOUSE_GAP = 12 // 夫妻节点中心间距的额外间隔
 const FAMILY_GAP = 32 // 家庭之间的水平间距
 const GEN_GAP = 88 // 世代之间的垂直间距
