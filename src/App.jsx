@@ -295,11 +295,15 @@ export default function App() {
     setEditingPerson(null)
     setShowAddForm(false)
     setAddChildPreset(null)
+    // 编辑保存后重新打开该人物的信息弹窗，让用户直接看到修改结果
+    if (form.id) setSelectedId(form.id)
   }
 
   // 点击某节点后，为其添加子女：根据性别预填父/母，世代 +1
   const handleAddChild = (person) => {
     if (!canEdit || !person) return
+    // 先关掉人物信息弹窗，避免它盖住“添加子女”表单
+    setSelectedId(null)
     const preset = { generation: (person.generation || 1) + 1 }
     if (person.gender === '男') {
       preset.fatherId = person.id
@@ -501,7 +505,7 @@ export default function App() {
             marriages={activeMarriages}
             canEdit={canEdit}
             onClose={() => setSelectedId(null)}
-            onEdit={(p) => setEditingPerson(p)}
+            onEdit={(p) => { setSelectedId(null); setEditingPerson(p) }}
             onDelete={handleDeletePerson}
             onAddChild={handleAddChild}
           />
