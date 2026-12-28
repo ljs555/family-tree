@@ -981,3 +981,56 @@ body {
     padding: 16px;
   }
 }
+
+/* ===== 画布右下角的导出/打印工具条 ===== */
+.tree-tools {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  gap: 8px;
+  z-index: 6;
+}
+
+.tree-tool {
+  padding: 7px 12px;
+  font-size: 13px;
+  color: #33415c;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #d9d2c2;
+  border-radius: 8px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.tree-tool:hover {
+  background: #fff;
+  color: #1f3a5f;
+}
+
+/* 导出/打印的结果提示 */
+.tree-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  font-size: 13px;
+  color: #fff;
+  background: rgba(31, 42, 58, 0.86);
+  border-radius: 8px;
+  z-index: 7;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .tree-tools {
+    right: 10px;
+    bottom: 10px;
+  }
+  .tree-tool {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+}

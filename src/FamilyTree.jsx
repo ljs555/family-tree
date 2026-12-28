@@ -70,6 +70,14 @@ export default function FamilyTree({ data, onSelectPerson }) {
   const containerRef = useRef(null)
   const graphRef = useRef(null)
   const [err, setErr] = useState(null)
+  // 导出/打印的提示文案，2.6 秒后自动消失
+  const [toast, setToast] = useState('')
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(''), 2600)
+    return () => clearTimeout(timer)
+  }, [toast])
 
   useEffect(() => {
     if (!containerRef.current) return
@@ -205,13 +213,85 @@ export default function FamilyTree({ data, onSelectPerson }) {
     }
   }, [data, onSelectPerson])
 
+  // 把当前画布内容合成到纸张底色上（画布本身是透明的，直接导出会是黑/透明底）
+  const buildPaperImage = async () => {
+    const graph = graphRef.current
+    if (!graph) throw new Error('画布还未就绪')
+    const dataURL = await graph.toDataURL()
+    const img = new Image()
+    await new Promise((resolve, reject) => {
+      img.onload = resolve
+      img.onerror = () => reject(new Error('画布转图片失败'))
+      img.src = dataURL
+    })
+    const pad = 40
+    const canvas = document.createElement('canvas')
+    canvas.width = img.width + pad * 2
+    canvas.height = img.height + pad * 2
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#f7f1e3' // 与族谱画布一致的纸张底色
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(img, pad, pad)
+    return canvas
+  }
+
+  // 导出：下载当前视图的 PNG
+  const handleExport = async () => {
+    try {
+      const canvas = await buildPaperImage()
+      const link = document.createElement('a')
+      link.download = `族谱-${new Date().toISOString().slice(0, 10)}.png`
+      link.href = canvas.toDataURL('image/png')
+      link.click()
+      setToast(`已导出 PNG（${canvas.width}×${canvas.height}）`)
+    } catch (e) {
+      setToast(`导出失败：${e?.message || e}`)
+    }
+  }
+
+  // 打印：新窗口里按 A4 横向排版，自动唤起打印预览
+  const handlePrint = async () => {
+    try {
+      const canvas = await buildPaperImage()
+      const win = window.open('', '_blank')
+      if (!win) {
+        setToast('浏览器拦截了打印窗口，请允许弹窗后重试')
+        return
+      }
+      win.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8" />
+<title>家族族谱</title>
+<style>
+  @page { size: A4 landscape; margin: 10mm; }
+  html, body { margin: 0; padding: 0; }
+  img { width: 100%; height: auto; display: block; }
+</style></head><body><img src="${canvas.toDataURL('image/png')}" /></body></html>`)
+      win.document.close()
+      win.focus()
+      setTimeout(() => win.print(), 300)
+      setToast('已打开打印预览')
+    } catch (e) {
+      setToast(`打印失败：${e?.message || e}`)
+    }
+  }
+
   return (
-    <div ref={containerRef} style={{ width: '100%', height: '100%' }}>
+    <div ref={containerRef} style={{ width: '100%', height: '100%', position: 'relative' }}>
       {err && (
         <div style={{ position: 'absolute', top: 0, left: 0, background: '#fee', color: '#c00', padding: 12, fontSize: 12, whiteSpace: 'pre-wrap' }}>
           {err}
         </div>
       )}
+      {!err && (
+        <div className="tree-tools">
+          <button className="tree-tool" onClick={handleExport} title="把当前视图保存为 PNG 图片">
+            导出图片
+          </button>
+          <button className="tree-tool" onClick={handlePrint} title="按 A4 横向打印">
+            打印
+          </button>
+        </div>
+      )}
+      {toast && <div className="tree-toast">{toast}</div>}
     </div>
   )
 }
