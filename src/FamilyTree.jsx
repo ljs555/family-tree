@@ -40,6 +40,8 @@ function getContentBBox(nodes) {
   let maxX = -Infinity
   let maxY = -Infinity
   nodes.forEach((n) => {
+    // 连接点是隐藏的虚拟节点，不参与内容包围盒计算
+    if (n.data?.isAnchor) return
     const x = n.style?.x ?? 0
     const y = n.style?.y ?? 0
     minX = Math.min(minX, x - NODE_W / 2)
@@ -101,9 +103,12 @@ export default function FamilyTree({ data, onSelectPerson }) {
           type: 'rect',
           animation: { enter: false },
           style: {
-            size: [76, 40],
+            // 连接点（隐藏节点）用极小尺寸；普通人物节点是 76x40 的矩形
+            size: (d) => (d.data?.isAnchor ? [2, 2] : [NODE_W, NODE_H]),
             radius: 8,
-            labelText: (d) => d.data?.name ?? d.label ?? d.id,
+            // 连接点不显示文字、整体透明，只作为连线的起点
+            labelText: (d) => (d.data?.isAnchor ? '' : (d.data?.name ?? d.label ?? d.id)),
+            opacity: (d) => (d.data?.isAnchor ? 0 : 1),
             labelFill: '#fff',
             // 手机端字号略大、字重更粗，提升文字清晰度
             labelFontSize: isMobile ? 14 : 13,
