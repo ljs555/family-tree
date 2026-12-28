@@ -269,6 +269,37 @@ body {
   outline: none;
 }
 
+/* ===== 手机端页签栏 =====
+   原来只能横向滚动，页签一多右侧的 ✎ / × 就被裁到屏幕外看不见；
+   这里改成自动换行，保证每个页签的按钮都在可视区域内 */
+@media (max-width: 480px) {
+  .tree-tabs {
+    flex-wrap: wrap;
+    white-space: normal;
+    overflow-x: visible;
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .tree-tab {
+    max-width: 100%;
+  }
+
+  .tree-tab-label {
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 手机上没有 hover，按钮做大一点才好点 */
+  .tree-tab-close,
+  .tree-tab-rename {
+    width: 22px;
+    height: 22px;
+    font-size: 13px;
+  }
+}
+
 .tree-tab.active .tree-tab-close {
   background: rgba(255, 255, 255, 0.3);
 }

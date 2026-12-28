@@ -515,7 +515,7 @@ export default function App() {
                       ✎
                     </button>
                   )}
-                  {canEdit && data.trees.length > 1 && (
+                  {canEdit && (
                     <button
                       className="tree-tab-close"
                       onClick={(e) => { e.stopPropagation(); handleDeleteTree(t.id) }}
