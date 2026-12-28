@@ -497,6 +497,8 @@ export default function App() {
         {selectedPerson && (
           <PersonDetail
             person={selectedPerson}
+            persons={activePersons}
+            marriages={activeMarriages}
             canEdit={canEdit}
             onClose={() => setSelectedId(null)}
             onEdit={(p) => setEditingPerson(p)}
