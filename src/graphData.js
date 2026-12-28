@@ -172,38 +172,22 @@ export function buildGraphData(data) {
       })
     }
   })
-  // 8. 子女连线：从"夫妻正下方的连接点"引出，而不是从父亲节点中心引出。
-  //    否则连线会从配偶（妻子）节点背后穿过，视觉上像划过了她的名字。
-  const nodeX = {}
-  const nodeY = {}
-  nodes.forEach((n) => {
-    nodeX[n.id] = n.style.x
-    nodeY[n.id] = n.style.y
-  })
-
+  const childToParent = {}
   data.marriages.forEach((m) => {
-    const children = (m.children || []).filter((c) => personById[c])
-    if (!children.length) return
-    const parents = [m.husbandId, m.wifeId].filter((pid) => pid && personById[pid])
-    if (!parents.length) return
-    // 连接点：x 取父母的中点，y 在父母节点下方 18px
-    const anchorId = `anchor-${m.id}`
-    const sumX = parents.reduce((acc, pid) => acc + nodeX[pid], 0)
-    const maxY = Math.max(...parents.map((pid) => nodeY[pid]))
-    nodes.push({
-      id: anchorId,
-      label: '',
-      style: { x: sumX / parents.length, y: maxY + NODE_H / 2 + 18 },
-      data: { isAnchor: true },
+    ;(m.children || []).forEach((c) => {
+      childToParent[c] = m.husbandId || m.wifeId
     })
-    children.forEach((childId) => {
+  })
+  Object.keys(childToParent).forEach((childId) => {
+    const parentId = childToParent[childId]
+    if (parentId) {
       edges.push({
-        id: `child-${childId}-${m.id}`,
-        source: anchorId,
+        id: `child-${childId}-${parentId}`,
+        source: parentId,
         target: childId,
         data: { kind: 'child' },
       })
-    })
+    }
   })
 
   return { nodes, edges, personById }
