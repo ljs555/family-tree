@@ -222,6 +222,53 @@ body {
   transform: scale(1.1);
 }
 
+/* 页签上的重命名按钮 */
+.tree-tab-rename {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  line-height: 1;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.12);
+  color: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: background 0.15s, transform 0.15s;
+}
+
+.tree-tab-rename:hover {
+  background: #4a7ee0;
+  color: #fff;
+  transform: scale(1.1);
+}
+
+.tree-tab.active .tree-tab-rename {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.tree-tab.active .tree-tab-rename:hover {
+  background: #fff;
+  color: #4a7ee0;
+}
+
+/* 重命名输入框：与页签同色，尽量不跳变 */
+.tree-tab-input {
+  width: 110px;
+  padding: 2px 6px;
+  font-size: 13px;
+  font-family: inherit;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  border-radius: 6px;
+  outline: none;
+}
+
 .tree-tab.active .tree-tab-close {
   background: rgba(255, 255, 255, 0.3);
 }

@@ -83,6 +83,9 @@ export default function App() {
   const [pendingDelete, setPendingDelete] = useState(null)
   // 待删除的族谱树 id（用于确认弹窗）
   const [pendingDeleteTree, setPendingDeleteTree] = useState(null)
+  // 正在重命名的族谱页签 id 与输入框内容
+  const [renamingTreeId, setRenamingTreeId] = useState(null)
+  const [renameValue, setRenameValue] = useState('')
 
   // 启动时加载族谱数据（多份族谱模型 { trees, activeTreeId }）
   const [loading, setLoading] = useState(true)
@@ -377,6 +380,28 @@ export default function App() {
       activeTreeId: newTree.id,
     }))
     setSelectedId(null)
+    // 新建后直接进入重命名状态，方便立刻给它起名字
+    setRenamingTreeId(newTree.id)
+    setRenameValue(newTree.title)
+  }
+
+  // 进入重命名状态（双击页签或点 ✎）
+  const startRenameTree = (tree) => {
+    if (!canEdit || !tree) return
+    setRenamingTreeId(tree.id)
+    setRenameValue(tree.title)
+  }
+
+  // 提交重命名：空标题视为取消
+  const commitRenameTree = () => {
+    const treeId = renamingTreeId
+    const title = renameValue.trim()
+    setRenamingTreeId(null)
+    if (!treeId || !title) return
+    setData((prev) => ({
+      ...prev,
+      trees: prev.trees.map((t) => (t.id === treeId ? { ...t, title } : t)),
+    }))
   }
 
   // 切换当前激活的族谱树（页签）
@@ -452,7 +477,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* 族谱页签栏：切换 / 新增 / 删除多页族谱树 */}
+      {/* 族谱页签栏：切换 / 重命名 / 新增 / 删除多页族谱树 */}
       {data.trees.length > 0 && (
         <div className="tree-tabs">
           {data.trees.map((t) => (
@@ -460,17 +485,46 @@ export default function App() {
               key={t.id}
               className={`tree-tab ${t.id === data.activeTreeId ? 'active' : ''}`}
               onClick={() => handleSwitchTree(t.id)}
+              onDoubleClick={() => startRenameTree(t)}
+              title={canEdit ? '双击可重命名' : undefined}
             >
-              <span className="tree-tab-label">{t.title}</span>
-              {t.persons.length > 0 && <span className="tree-tab-count">{t.persons.length}</span>}
-              {canEdit && data.trees.length > 1 && (
-                <button
-                  className="tree-tab-close"
-                  onClick={(e) => { e.stopPropagation(); handleDeleteTree(t.id) }}
-                  title="删除此族谱"
-                >
-                  ×
-                </button>
+              {renamingTreeId === t.id ? (
+                <input
+                  className="tree-tab-input"
+                  value={renameValue}
+                  autoFocus
+                  onChange={(e) => setRenameValue(e.target.value)}
+                  onClick={(e) => e.stopPropagation()}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') commitRenameTree()
+                    if (e.key === 'Escape') setRenamingTreeId(null)
+                  }}
+                  onBlur={commitRenameTree}
+                />
+              ) : (
+                <>
+                  <span className="tree-tab-label">{t.title}</span>
+                  {t.persons.length > 0 && <span className="tree-tab-count">{t.persons.length}</span>}
+                  {canEdit && (
+                    <button
+                      className="tree-tab-rename"
+                      onClick={(e) => { e.stopPropagation(); startRenameTree(t) }}
+                      title="重命名这页族谱"
+                    >
+                      ✎
+                    </button>
+                  )}
+                  {canEdit && data.trees.length > 1 && (
+                    <button
+                      className="tree-tab-close"
+                      onClick={(e) => { e.stopPropagation(); handleDeleteTree(t.id) }}
+                      title="删除此族谱"
+                    >
+                      ×
+                    </button>
+                  )}
+                </>
               )}
             </div>
           ))}
