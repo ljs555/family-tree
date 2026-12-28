@@ -28,6 +28,13 @@ export default function ParticleIntro({ persons = [], onDone }) {
     // 移动端检测：手机/平板降低渲染负担，保证流畅
     const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || w < 520
 
+    // 空族谱（还没录入任何人）时没有名字粒子，直接跳过动画；
+    // 否则下面按人数循环时会取到不存在的粒子而报错
+    if (!persons.length) {
+      finish()
+      return
+    }
+
     const DPR = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 2)
     canvas.width = w * DPR
     canvas.height = h * DPR
@@ -35,7 +42,8 @@ export default function ParticleIntro({ persons = [], onDone }) {
 
     // 族谱成员名字作为粒子
     const names = persons.map((p) => p.name || '?').filter(Boolean)
-    const COUNT = names.length || 1
+    // 人名粒子数量必须与 names 数组等长，不能兜底成 1（否则会越界取到 undefined）
+    const COUNT = names.length
 
     // 彩色点缀粒子（科技感光点）：环绕、闪烁，颜色丰富
     // 移动端大幅降低数量，避免卡顿
