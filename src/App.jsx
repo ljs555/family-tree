@@ -511,6 +511,7 @@ export default function App() {
       {showAddForm && (
         <PersonForm
           persons={activePersons}
+          marriages={activeMarriages}
           preset={addChildPreset}
           onSave={handleSavePerson}
           onCancel={handleCancelForm}
@@ -521,6 +522,7 @@ export default function App() {
         <PersonForm
           person={editingPerson}
           persons={activePersons}
+          marriages={activeMarriages}
           onSave={handleSavePerson}
           onCancel={handleCancelForm}
         />

@@ -951,6 +951,9 @@ body {
 
 .person-modal .detail-row .value {
   flex: 1;
+  /* 保留事迹里输入的换行与空行，长文本自动在弹窗宽度内折行 */
+  white-space: pre-wrap;
+  line-height: 1.6;
 }
 
 /* 弹窗内的操作按钮去掉原来的上外边距，改成等宽换行排列 */

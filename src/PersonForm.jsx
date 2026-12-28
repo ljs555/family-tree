@@ -4,9 +4,18 @@
 import { useState } from 'react'
 import { EMPTY_PERSON } from './model'
 
-export default function PersonForm({ person, persons, preset, onSave, onCancel }) {
+export default function PersonForm({ person, persons, marriages = [], preset, onSave, onCancel }) {
   const [form, setForm] = useState(() => {
-    if (person) return person
+    if (person) {
+      // 老数据里人物本身没存 fatherId / motherId，父母关系只写在 marriages.children 里。
+      // 这里先把真实父母从婚姻里回填到表单，避免用户直接保存时把父母关系“存丢”。
+      const parentMarriage = marriages.find((m) => (m.children || []).includes(person.id))
+      return {
+        ...person,
+        fatherId: person.fatherId || parentMarriage?.husbandId || '',
+        motherId: person.motherId || parentMarriage?.wifeId || '',
+      }
+    }
     return { ...EMPTY_PERSON, ...(preset || {}) }
   })
 
