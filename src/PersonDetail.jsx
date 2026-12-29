@@ -8,6 +8,7 @@ export default function PersonDetail({
   marriages = [],
   canEdit,
   readonlyText,
+  landscape,
   onClose,
   onEdit,
   onDelete,
@@ -44,7 +45,7 @@ export default function PersonDetail({
   const nameOf = (id) => (id && byId[id] ? byId[id].name : '')
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className={`modal-overlay ${landscape ? 'is-landscape' : ''}`} onClick={onClose}>
       <div className="person-modal" onClick={(e) => e.stopPropagation()}>
         <div className="detail-header">
           <h2>{person.name}</h2>

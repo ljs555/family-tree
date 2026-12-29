@@ -1065,6 +1065,17 @@ body {
   }
 }
 
+/* 横屏模式下的人物弹窗：跟着画布一起旋转 90°，手机横握时就是正着的 */
+.modal-overlay.is-landscape {
+  transform: rotate(90deg);
+}
+
+.modal-overlay.is-landscape .person-modal {
+  /* 旋转后可用高度对应屏幕宽度，宽度对应屏幕高度 */
+  max-height: 86vw;
+  width: min(560px, 90vh);
+}
+
 /* ===== 横屏看谱：把画布旋转 90° 铺满屏幕 =====
    纯 CSS 实现，不依赖 Fullscreen API（iPhone Safari 不支持元素全屏） */
 .tree-area.landscape-mode {

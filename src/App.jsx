@@ -563,6 +563,7 @@ export default function App() {
             persons={activePersons}
             marriages={activeMarriages}
             canEdit={canEdit && !landscape}
+            landscape={landscape}
             readonlyText={landscape ? '横屏模式仅供查看，点「退出横屏」后可编辑' : undefined}
             onClose={() => setSelectedId(null)}
             onEdit={(p) => { setSelectedId(null); setEditingPerson(p) }}
