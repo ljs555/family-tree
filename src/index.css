@@ -1350,11 +1350,28 @@ body {
   border-radius: 0;
 }
 
-/* ===== 画布左上角：缩放比例 + 缩放按钮 ===== */
-.canvas-zoom {
+/* ===== 画布顶部浮层：左缩放条 + 右视图切换 =====
+   两者放进同一个 flex 行里用 space-between 摆开，手机窄屏也不会互相压住 */
+.canvas-topbar {
   position: absolute;
   top: 14px;
   left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  z-index: 6;
+  /* 整行不接收事件，避免挡住画布拖动；两个工具条自身恢复接收 */
+  pointer-events: none;
+}
+
+.canvas-topbar > * {
+  pointer-events: auto;
+}
+
+/* 左上角：缩放比例 + 缩放按钮 */
+.canvas-zoom {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -1363,8 +1380,8 @@ body {
   border: 1px solid #e2ecf9;
   border-radius: 10px;
   box-shadow: 0 4px 12px rgba(31, 84, 165, 0.1);
-  z-index: 6;
   backdrop-filter: blur(6px);
+  flex-shrink: 0;
 }
 
 .zoom-value {
@@ -1394,11 +1411,8 @@ body {
   color: var(--blue-600);
 }
 
-/* ===== 画布右上角：树形 / 列表视图切换 ===== */
+/* 右上角：树形 / 列表视图切换 */
 .canvas-views {
-  position: absolute;
-  top: 14px;
-  right: 14px;
   display: flex;
   gap: 2px;
   padding: 4px;
@@ -1406,8 +1420,10 @@ body {
   border: 1px solid #e2ecf9;
   border-radius: 10px;
   box-shadow: 0 4px 12px rgba(31, 84, 165, 0.1);
-  z-index: 6;
   backdrop-filter: blur(6px);
+  flex-shrink: 0;
+  /* 窄屏换行后仍然靠右对齐 */
+  margin-left: auto;
 }
 
 .view-btn {
@@ -1729,17 +1745,39 @@ body {
 }
 
 @media (max-width: 560px) {
-  .canvas-zoom,
-  .canvas-views {
+  /* 手机上顶栏两个工具条整体缩小；放不下时自动换行，绝不重叠 */
+  .canvas-topbar {
     top: 10px;
+    left: 10px;
+    right: 10px;
+    gap: 6px;
+    flex-wrap: wrap;
   }
 
   .canvas-zoom {
-    left: 10px;
+    padding: 3px 6px;
+    border-radius: 8px;
+  }
+
+  .zoom-value {
+    min-width: 32px;
+    font-size: 11px;
+  }
+
+  .zoom-btn {
+    width: 22px;
+    height: 22px;
+    font-size: 13px;
   }
 
   .canvas-views {
-    right: 10px;
+    padding: 3px;
+    border-radius: 8px;
+  }
+
+  .view-btn {
+    padding: 4px 8px;
+    font-size: 12px;
   }
 
   .tree-tools {

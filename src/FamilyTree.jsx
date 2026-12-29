@@ -343,30 +343,34 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
       )}
       {!err && (
         <>
-          {/* 左上角：缩放比例 / 缩小 / 放大 / 适应屏幕 */}
-          <div className="canvas-zoom">
-            <span className="zoom-value">{zoomPct}%</span>
-            <button className="zoom-btn" onClick={() => zoomBy(1 / 1.2)} title="缩小">
-              −
-            </button>
-            <button className="zoom-btn" onClick={() => zoomBy(1.2)} title="放大">
-              +
-            </button>
-            <button className="zoom-btn" onClick={fitAll} title="适应屏幕">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" />
-              </svg>
-            </button>
-          </div>
+          {/* 画布顶部浮层：左边缩放条、右边视图切换。
+              用同一个 flex 行容器摆放，手机上不会互相压住（放不下时自动换行）。 */}
+          <div className="canvas-topbar">
+            {/* 左：缩放比例 / 缩小 / 放大 / 适应屏幕 */}
+            <div className="canvas-zoom">
+              <span className="zoom-value">{zoomPct}%</span>
+              <button className="zoom-btn" onClick={() => zoomBy(1 / 1.2)} title="缩小">
+                −
+              </button>
+              <button className="zoom-btn" onClick={() => zoomBy(1.2)} title="放大">
+                +
+              </button>
+              <button className="zoom-btn" onClick={fitAll} title="适应屏幕">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" />
+                </svg>
+              </button>
+            </div>
 
-          {/* 右上角：树形 / 列表视图切换 */}
-          <div className="canvas-views">
-            <button className="view-btn active" onClick={() => onChangeView?.('tree')}>
-              树形视图
-            </button>
-            <button className="view-btn" onClick={() => onChangeView?.('list')}>
-              列表视图
-            </button>
+            {/* 右：树形 / 列表视图切换 */}
+            <div className="canvas-views">
+              <button className="view-btn active" onClick={() => onChangeView?.('tree')}>
+                树形视图
+              </button>
+              <button className="view-btn" onClick={() => onChangeView?.('list')}>
+                列表视图
+              </button>
+            </div>
           </div>
 
           <div className="tree-tools">
