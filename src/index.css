@@ -1065,6 +1065,23 @@ body {
   }
 }
 
+/* ===== 横屏看谱：把画布旋转 90° 铺满屏幕 =====
+   纯 CSS 实现，不依赖 Fullscreen API（iPhone Safari 不支持元素全屏） */
+.tree-area.landscape-mode {
+  position: fixed;
+  top: 0;
+  left: 0;
+  /* 旋转后宽高互换：用屏幕高度当宽度 */
+  width: 100vh;
+  height: 100vw;
+  width: 100dvh;
+  height: 100dvw;
+  transform-origin: top left;
+  transform: rotate(90deg) translateY(-100%);
+  z-index: 50; /* 低于人物弹窗(200)，横屏时仍能正常弹出 */
+  border-radius: 0;
+}
+
 /* ===== 画布右下角的导出/打印工具条 ===== */
 .tree-tools {
   position: absolute;

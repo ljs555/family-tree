@@ -83,6 +83,8 @@ export default function App() {
   const [pendingDelete, setPendingDelete] = useState(null)
   // 待删除的族谱树 id（用于确认弹窗）
   const [pendingDeleteTree, setPendingDeleteTree] = useState(null)
+  // 横屏模式：把族谱画布旋转 90° 铺满屏幕（纯 CSS，手机都能用）
+  const [landscape, setLandscape] = useState(false)
   // 正在重命名的族谱页签 id 与输入框内容
   const [renamingTreeId, setRenamingTreeId] = useState(null)
   const [renameValue, setRenameValue] = useState('')
@@ -111,6 +113,8 @@ export default function App() {
   }, [data, loading])
 
   const handleSelectPerson = useCallback((id) => {
+    // 横屏模式下点人物：先退回竖屏，否则人物弹窗会出现在旋转画布之外
+    setLandscape(false)
     setSelectedId(id)
   }, [])
 
@@ -532,7 +536,7 @@ export default function App() {
       )}
 
       <div className="main">
-        <div className="tree-area">
+        <div className={`tree-area ${landscape ? 'landscape-mode' : ''}`}>
           {activePersons.length === 0 ? (
             <div className="empty-tree">
               <div className="empty-icon">🌳</div>
@@ -548,6 +552,8 @@ export default function App() {
             <FamilyTree
               data={{ rootId: activeTree?.rootId, persons: activePersons, marriages: activeMarriages }}
               onSelectPerson={handleSelectPerson}
+              landscape={landscape}
+              onToggleLandscape={() => setLandscape((v) => !v)}
             />
           )}
         </div>

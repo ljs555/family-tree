@@ -66,7 +66,7 @@ async function fitViewForScreen(graph, bbox, width, height) {
   await graph.translateBy([width / 2 - center[0], height / 2 - center[1]], false)
 }
 
-export default function FamilyTree({ data, onSelectPerson }) {
+export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLandscape }) {
   const containerRef = useRef(null)
   const graphRef = useRef(null)
   const [err, setErr] = useState(null)
@@ -275,7 +275,7 @@ export default function FamilyTree({ data, onSelectPerson }) {
   }
 
   return (
-    <div ref={containerRef} style={{ width: '100%', height: '100%', position: 'relative' }}>
+    <div ref={containerRef} className="tree-canvas" style={{ width: '100%', height: '100%', position: 'relative' }}>
       {err && (
         <div style={{ position: 'absolute', top: 0, left: 0, background: '#fee', color: '#c00', padding: 12, fontSize: 12, whiteSpace: 'pre-wrap' }}>
           {err}
@@ -283,6 +283,9 @@ export default function FamilyTree({ data, onSelectPerson }) {
       )}
       {!err && (
         <div className="tree-tools">
+          <button className="tree-tool" onClick={onToggleLandscape} title="把族谱树旋转成横屏铺满屏幕">
+            {landscape ? '退出横屏' : '横屏全屏'}
+          </button>
           <button className="tree-tool" onClick={handleExport} title="把当前视图保存为 PNG 图片">
             导出图片
           </button>
