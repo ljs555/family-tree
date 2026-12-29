@@ -1,10 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import { Graph, register, ExtensionCategory, BaseLayout } from '@antv/g6'
 import { buildGraphData, NODE_W, NODE_H } from './graphData'
 
 // 缩放范围：与 graph 的 zoomRange 保持一致，滚轮缩放时也用它做上下限
 const ZOOM_MIN = 0.25
 const ZOOM_MAX = 3
+
+// 节点左侧的小头像（内联 SVG，白色小人压在浅色圆底上）。
+// 用 data URI 而不是字体图标，缩放时不会糊，导出图片时也能一起画出。
+const AVATAR_SRC =
+  'data:image/svg+xml;charset=utf-8,' +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18">` +
+      `<circle cx="9" cy="9" r="9" fill="#ffffff" fill-opacity="0.24"/>` +
+      `<circle cx="9" cy="6.5" r="2.8" fill="#ffffff" fill-opacity="0.95"/>` +
+      `<path d="M3.1 15.4C3.9 12.4 6.2 10.8 9 10.8s5.1 1.6 5.9 4.6z" fill="#ffffff" fill-opacity="0.95"/>` +
+      `</svg>`
+  )
 
 // 自定义"固定坐标"布局：直接把节点数据里已有的 style.x / style.y 原样返回。
 // 坐标已在 buildGraphData 里算好（夫妻同层并排）。
@@ -72,13 +84,41 @@ const DEFAULT_BEHAVIORS = [
   { type: 'zoom-canvas', trigger: ['pinch'], sensitivity: 0.6 },
 ]
 
-export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLandscape, canEdit, canUndo, onUndo, onExportBackup, onImportBackup }) {
+export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLandscape, canEdit, canUndo, onUndo, onExportBackup, onImportBackup, onChangeView }) {
   const containerRef = useRef(null)
   const graphRef = useRef(null)
   const backupInputRef = useRef(null) // 隐藏的文件选择框，供“恢复”按钮触发
   const [err, setErr] = useState(null)
   // 导出/打印的提示文案，2.6 秒后自动消失
   const [toast, setToast] = useState('')
+  // 当前缩放百分比（左上角缩放条显示）
+  const [zoomPct, setZoomPct] = useState(100)
+
+  // 把画布真实缩放比例同步到左上角的百分比文字
+  const syncZoom = useCallback(() => {
+    const g = graphRef.current
+    if (g) setZoomPct(Math.round(g.getZoom() * 100))
+  }, [])
+
+  // 左上角放大 / 缩小：以画布中心为缩放中心
+  const zoomBy = (factor) => {
+    const g = graphRef.current
+    const el = containerRef.current
+    if (!g || !el) return
+    const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, g.getZoom() * factor))
+    g.zoomTo(next, false, [el.clientWidth / 2, el.clientHeight / 2]).then(syncZoom)
+  }
+
+  // 左上角「适应屏幕」：重新算包围盒后整棵树缩放居中
+  const fitAll = () => {
+    const g = graphRef.current
+    const el = containerRef.current
+    if (!g || !el) return
+    const { nodes } = buildGraphData(data)
+    fitViewForScreen(g, getContentBBox(nodes), el.clientWidth, el.clientHeight)
+      .then(syncZoom)
+      .catch((e) => console.warn('fitView warn', e))
+  }
 
   useEffect(() => {
     if (!toast) return
@@ -116,21 +156,33 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
           type: 'rect',
           animation: { enter: false },
           style: {
-            size: [76, 40],
-            radius: 8,
+            size: [NODE_W, NODE_H],
+            radius: 10,
             labelText: (d) => d.data?.name ?? d.label ?? d.id,
             labelFill: '#fff',
             // 手机端字号略大、字重更粗，提升文字清晰度
             labelFontSize: isMobile ? 14 : 13,
-            labelFontWeight: 700,
+            labelFontWeight: 600,
             labelPlacement: 'center',
-            fill: (d) => (d.data?.gender === '女' ? '#e0568a' : '#4a7ee0'),
-            stroke: '#fff',
-            lineWidth: 2,
+            // 左侧留出头像位置，名字整体右移一点
+            labelOffsetX: 9,
+            // 男性：蓝色渐变；女性：粉色渐变（l(90) 表示自上而下）
+            fill: (d) =>
+              d.data?.gender === '女'
+                ? 'l(90) 0:#f887ab 1:#ea4f88'
+                : 'l(90) 0:#69a4fb 1:#2f74e6',
+            stroke: 'rgba(255,255,255,0.75)',
+            lineWidth: 1.5,
+            // 左侧圆形小人头像
+            iconSrc: AVATAR_SRC,
+            iconWidth: 18,
+            iconHeight: 18,
+            iconX: -30,
+            iconY: -9,
             // 移动端关闭阴影，桌面端保留（阴影在缩放重绘时开销较大）
-            shadowColor: isMobile ? 'transparent' : 'rgba(0,0,0,0.15)',
-            shadowBlur: isMobile ? 0 : 6,
-            shadowOffsetY: isMobile ? 0 : 2,
+            shadowColor: isMobile ? 'transparent' : 'rgba(47,116,230,0.28)',
+            shadowBlur: isMobile ? 0 : 10,
+            shadowOffsetY: isMobile ? 0 : 3,
             cursor: 'pointer',
           },
         },
@@ -138,10 +190,11 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
           type: 'polyline',
           animation: { enter: false },
           style: {
-            stroke: (d) => (d.data?.kind === 'spouse' ? '#f0a020' : '#8aa2c8'),
-            lineWidth: (d) => (d.data?.kind === 'spouse' ? 2 : 1.5),
-            endArrow: (d) => (d.data?.kind === 'spouse' ? false : true),
-            radius: (d) => (d.data?.kind === 'child' ? 10 : 0),
+            stroke: (d) => (d.data?.kind === 'spouse' ? '#c3d6ee' : '#9bbcdf'),
+            lineWidth: (d) => (d.data?.kind === 'spouse' ? 1.6 : 1.4),
+            endArrow: (d) =>
+              d.data?.kind === 'spouse' ? false : { size: 7, fill: '#9bbcdf' },
+            radius: (d) => (d.data?.kind === 'child' ? 12 : 0),
           },
         },
         behaviors: DEFAULT_BEHAVIORS,
@@ -163,7 +216,9 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
         const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, current * Math.exp(-e.deltaY * 0.0015)))
         if (next === current) return
         // 注意：G6 的缩放中心 origin 必须是数组 [x, y]（内部按 [0]/[1] 取值），传对象会得到 NaN
-        graph.zoomTo(next, false, [e.clientX - rect.left, e.clientY - rect.top])
+        const ret = graph.zoomTo(next, false, [e.clientX - rect.left, e.clientY - rect.top])
+        if (ret && ret.then) ret.then(syncZoom)
+        else syncZoom()
       }
       containerRef.current.addEventListener('wheel', handleWheel, { passive: false })
 
@@ -177,7 +232,9 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
           bbox,
           containerRef.current.clientWidth,
           containerRef.current.clientHeight
-        ).catch((e) => console.warn('fitView warn', e))
+        )
+          .then(syncZoom)
+          .catch((e) => console.warn('fitView warn', e))
       }, 30)
 
       handleResize = () => {
@@ -186,7 +243,9 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
           const h = containerRef.current.clientHeight
           graph.setSize(w, h)
           // 尺寸变化后重新适配视图
-          fitViewForScreen(graph, bbox, w, h).catch((e) => console.warn('fitView warn', e))
+          fitViewForScreen(graph, bbox, w, h)
+            .then(syncZoom)
+            .catch((e) => console.warn('fitView warn', e))
         }
       }
       window.addEventListener('resize', handleResize)
@@ -230,7 +289,7 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
     canvas.width = img.width + pad * 2
     canvas.height = img.height + pad * 2
     const ctx = canvas.getContext('2d')
-    ctx.fillStyle = '#f7f1e3' // 与族谱画布一致的纸张底色
+    ctx.fillStyle = '#f6fbff' // 与族谱画布一致的浅蓝底色
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.drawImage(img, pad, pad)
     return canvas
@@ -283,46 +342,74 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
         </div>
       )}
       {!err && (
-        <div className="tree-tools">
-          {canEdit && (
-            <>
-              <button className="tree-tool" onClick={onExportBackup} title="把全部族谱导出为 JSON 备份文件">
-                备份
-              </button>
-              <button className="tree-tool" onClick={() => backupInputRef.current?.click()} title="从 JSON 备份文件恢复">
-                恢复
-              </button>
-              <button
-                className="tree-tool"
-                onClick={onUndo}
-                disabled={!canUndo}
-                title="回到上一次修改前的数据（只能退一步）"
-              >
-                撤销
-              </button>
-              <input
-                ref={backupInputRef}
-                type="file"
-                accept="application/json,.json"
-                style={{ display: 'none' }}
-                onChange={(e) => {
-                  const file = e.target.files && e.target.files[0]
-                  e.target.value = '' // 允许再次选同一个文件
-                  onImportBackup?.(file)
-                }}
-              />
-            </>
-          )}
-          <button className="tree-tool" onClick={onToggleLandscape} title="把族谱树旋转成横屏铺满屏幕">
-            {landscape ? '退出横屏' : '横屏全屏'}
-          </button>
-          <button className="tree-tool" onClick={handleExport} title="把当前视图保存为 PNG 图片">
-            导出图片
-          </button>
-          <button className="tree-tool" onClick={handlePrint} title="按 A4 横向打印">
-            打印
-          </button>
-        </div>
+        <>
+          {/* 左上角：缩放比例 / 缩小 / 放大 / 适应屏幕 */}
+          <div className="canvas-zoom">
+            <span className="zoom-value">{zoomPct}%</span>
+            <button className="zoom-btn" onClick={() => zoomBy(1 / 1.2)} title="缩小">
+              −
+            </button>
+            <button className="zoom-btn" onClick={() => zoomBy(1.2)} title="放大">
+              +
+            </button>
+            <button className="zoom-btn" onClick={fitAll} title="适应屏幕">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" />
+              </svg>
+            </button>
+          </div>
+
+          {/* 右上角：树形 / 列表视图切换 */}
+          <div className="canvas-views">
+            <button className="view-btn active" onClick={() => onChangeView?.('tree')}>
+              树形视图
+            </button>
+            <button className="view-btn" onClick={() => onChangeView?.('list')}>
+              列表视图
+            </button>
+          </div>
+
+          <div className="tree-tools">
+            {canEdit && (
+              <>
+                <button className="tree-tool" onClick={onExportBackup} title="把全部族谱导出为 JSON 备份文件">
+                  备份
+                </button>
+                <button className="tree-tool" onClick={() => backupInputRef.current?.click()} title="从 JSON 备份文件恢复">
+                  恢复
+                </button>
+                <button
+                  className="tree-tool"
+                  onClick={onUndo}
+                  disabled={!canUndo}
+                  title="回到上一次修改前的数据（只能退一步）"
+                >
+                  撤销
+                </button>
+                <input
+                  ref={backupInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const file = e.target.files && e.target.files[0]
+                    e.target.value = '' // 允许再次选同一个文件
+                    onImportBackup?.(file)
+                  }}
+                />
+              </>
+            )}
+            <button className="tree-tool" onClick={onToggleLandscape} title="把族谱树旋转成横屏铺满屏幕">
+              {landscape ? '退出横屏' : '横屏全屏'}
+            </button>
+            <button className="tree-tool" onClick={handleExport} title="把当前视图保存为 PNG 图片">
+              导出图片
+            </button>
+            <button className="tree-tool" onClick={handlePrint} title="按 A4 横向打印">
+              打印
+            </button>
+          </div>
+        </>
       )}
       {toast && <div className="tree-toast">{toast}</div>}
     </div>

@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice">
+  <!-- 画布背景：淡蓝水墨远山 + 晨雾 + 水面与飞鸟
+       说明：不使用高斯模糊滤镜（滤镜区域会被裁切，边缘出现硬接缝），
+       改用「多层半透明路径 + 渐变过渡」模拟水墨晕染。 -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e9f3ff" />
+      <stop offset="0.55" stop-color="#f6fbff" />
+      <stop offset="1" stop-color="#ffffff" />
+    </linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffe7c6" stop-opacity="0.9" />
+      <stop offset="0.6" stop-color="#ffe7c6" stop-opacity="0.35" />
+      <stop offset="1" stop-color="#ffe7c6" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d7e8fa" stop-opacity="0.95" />
+      <stop offset="1" stop-color="#eef7ff" stop-opacity="0.2" />
+    </linearGradient>
+    <linearGradient id="mid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c2daf3" stop-opacity="0.9" />
+      <stop offset="1" stop-color="#e9f3fd" stop-opacity="0.1" />
+    </linearGradient>
+    <linearGradient id="near" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#aecbe9" stop-opacity="0.8" />
+      <stop offset="1" stop-color="#e3f0fc" stop-opacity="0.05" />
+    </linearGradient>
+    <linearGradient id="mist" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0" />
+      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0.85" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0" />
+      <stop offset="0.35" stop-color="#f2f9ff" stop-opacity="0.85" />
+      <stop offset="1" stop-color="#fbfdff" stop-opacity="0.95" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="700" fill="url(#sky)" />
+  <circle cx="960" cy="140" r="130" fill="url(#sun)" />
+
+  <!-- 远山（最淡的一层） -->
+  <path
+    d="M0 330 C 130 258, 220 300, 310 268 C 410 234, 480 290, 570 262 C 670 230, 740 286, 830 258 C 930 228, 1020 280, 1100 252 C 1150 236, 1180 248, 1200 242 L1200 700 L0 700 Z"
+    fill="url(#far)" />
+  <!-- 第一道晨雾 -->
+  <rect x="0" y="286" width="1200" height="86" fill="url(#mist)" />
+
+  <!-- 中景山 -->
+  <path
+    d="M0 406 C 95 352, 178 384, 258 348 C 348 308, 428 364, 528 338 C 628 312, 698 358, 788 332 C 888 304, 968 354, 1058 328 C 1128 308, 1176 334, 1200 324 L1200 700 L0 700 Z"
+    fill="url(#mid)" />
+  <!-- 第二道晨雾 -->
+  <rect x="0" y="372" width="1200" height="96" fill="url(#mist)" opacity="0.8" />
+
+  <!-- 近景山影 -->
+  <path
+    d="M0 486 C 138 446, 238 476, 338 456 C 438 436, 528 472, 628 450 C 738 426, 838 466, 938 444 C 1048 420, 1128 456, 1200 440 L1200 700 L0 700 Z"
+    fill="url(#near)" />
+
+  <!-- 水面（顶部从透明过渡，避免出现一条硬岸线） -->
+  <rect x="0" y="470" width="1200" height="230" fill="url(#water)" />
+  <g stroke="#d9e9f8" stroke-width="2" fill="none" opacity="0.55">
+    <path d="M150 604 C 330 598, 450 610, 630 604" />
+    <path d="M430 640 C 610 634, 730 646, 910 640" />
+  </g>
+
+  <!-- 岸边树影（纯色半透明，不用滤镜） -->
+  <g fill="#a9c6e3" opacity="0.45">
+    <path d="M110 566 C 104 526, 106 500, 116 476 L126 478 C 120 506, 120 532, 128 566 Z" />
+    <ellipse cx="118" cy="466" rx="44" ry="28" />
+    <ellipse cx="90" cy="486" rx="28" ry="18" />
+    <ellipse cx="148" cy="488" rx="26" ry="16" />
+  </g>
+  <g fill="#b8d1e8" opacity="0.35">
+    <path d="M1054 574 C 1048 540, 1050 516, 1058 496 L1066 498 C 1060 522, 1060 546, 1068 574 Z" />
+    <ellipse cx="1060" cy="488" rx="36" ry="23" />
+    <ellipse cx="1036" cy="504" rx="22" ry="14" />
+    <ellipse cx="1084" cy="506" rx="20" ry="13" />
+  </g>
+
+  <!-- 飞鸟 -->
+  <g stroke="#a9c2dd" stroke-width="2.2" fill="none" stroke-linecap="round" opacity="0.7">
+    <path d="M872 186 q 7 -8 14 0 q 7 -8 14 0" />
+    <path d="M918 166 q 6 -6 11 0 q 6 -6 11 0" />
+    <path d="M962 198 q 5 -5 10 0 q 5 -5 10 0" />
+  </g>
+</svg>

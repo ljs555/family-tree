@@ -3,6 +3,7 @@ import FamilyTree from './FamilyTree'
 import PersonDetail from './PersonDetail'
 import PersonForm from './PersonForm'
 import ParticleIntro from './ParticleIntro'
+import MemberList from './MemberList'
 import { sampleData } from './sampleData'
 import { loadTree, saveTree, loadPrev } from './cloud'
 
@@ -49,6 +50,45 @@ function getRole(account) {
   return account.role === 'admin' ? 'admin' : 'viewer'
 }
 
+// 左侧导航项：key 对应右侧显示的内容
+const NAV_ITEMS = [
+  { key: 'overview', label: '族谱总览' },
+  { key: 'members', label: '家族成员' },
+  { key: 'trees', label: '族谱管理' },
+  { key: 'settings', label: '设置中心' },
+  { key: 'help', label: '帮助中心' },
+]
+
+// 导航图标路径（统一 24×24 线性图标，颜色跟随文字）
+const NAV_ICONS = {
+  overview: 'M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5',
+  members:
+    'M8 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 21c0-3.6 2.5-6 5.5-6s5.5 2.4 5.5 6M16 4.6a3.2 3.2 0 0 1 0 6.4M17.5 15c2.3.4 4 2.6 4 6',
+  trees:
+    'M3 6.5A1.5 1.5 0 0 1 4.5 5h4l2 2.5h7A1.5 1.5 0 0 1 19 9v9.5A1.5 1.5 0 0 1 17.5 20h-13A1.5 1.5 0 0 1 3 18.5Z',
+  settings:
+    'M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4ZM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.1a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4Z',
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.6 9.2a2.5 2.5 0 1 1 3.9 2.6c-.7.5-1.5 1-1.5 2M12 17.2h.01',
+}
+
+function NavIcon({ name }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="18"
+      height="18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={NAV_ICONS[name]} />
+    </svg>
+  )
+}
+
 export default function App() {
   const [authed, setAuthed] = useState(() => {
     return sessionStorage.getItem('family.auth') === '1'
@@ -85,6 +125,10 @@ export default function App() {
   const [pendingDeleteTree, setPendingDeleteTree] = useState(null)
   // 横屏模式：把族谱画布旋转 90° 铺满屏幕（纯 CSS，手机都能用）
   const [landscape, setLandscape] = useState(false)
+  // 左侧导航当前项：overview 画布 / members 列表 / trees 族谱管理 / settings 设置 / help 帮助
+  const [nav, setNav] = useState('overview')
+  // 设置中心里「导入备份」用的隐藏文件选择框
+  const settingsBackupRef = useRef(null)
   // 正在重命名的族谱页签 id 与输入框内容
   const [renamingTreeId, setRenamingTreeId] = useState(null)
   const [renameValue, setRenameValue] = useState('')
@@ -572,139 +616,343 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="app-header">
-        <h1>家族族谱</h1>
-        <div className="header-actions">
-          <input
-            className="search-input"
-            placeholder="搜索姓名…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {searchResults.length > 0 && search && (
-            <div className="search-dropdown">
-              {searchResults.map((p) => (
-                <div
-                  key={p.id}
-                  className="search-item"
-                  onClick={() => { setSelectedId(p.id); setSearch('') }}
-                >
-                  {p.name} · 第{p.generation}世
-                </div>
-              ))}
-            </div>
-          )}
-          <span className={`role-badge ${canEdit ? 'role-admin' : 'role-viewer'}`}>
-            {canEdit ? '管理员' : '只读'}
-          </span>
-          {canEdit && (
-            <button className="btn-primary" onClick={handleAddTree}>
-              + 新增族谱
+      {/* ===== 左侧导航栏 ===== */}
+      <aside className="sidebar">
+        <div className="sidebar-brand">
+          <div className="brand-mark">
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 21v-6M12 15c-3.3 0-6-2.4-6-5.4C6 6.4 8.7 4 12 4s6 2.4 6 5.6C18 12.6 15.3 15 12 15Z" />
+            </svg>
+          </div>
+          <div className="brand-text">
+            <strong>家族族谱</strong>
+            <span>传承家族记忆</span>
+          </div>
+        </div>
+
+        <nav className="sidebar-nav">
+          {NAV_ITEMS.map((item) => (
+            <button
+              key={item.key}
+              className={`nav-item ${nav === item.key ? 'active' : ''}`}
+              onClick={() => setNav(item.key)}
+            >
+              <NavIcon name={item.key} />
+              <span>{item.label}</span>
             </button>
-          )}
-          <button className="btn-logout" onClick={handleLogout}>
-            退出登录
+          ))}
+        </nav>
+
+        {/* 栏底树影 + 账号信息 */}
+        <div className="sidebar-deco" />
+        <div className="sidebar-foot">
+          <span className="sidebar-user">{currentAccount?.label || '未登录'}</span>
+          <button className="sidebar-logout" onClick={handleLogout}>
+            <span className="logout-full">退出登录</span>
+            <span className="logout-short">退出</span>
           </button>
         </div>
-      </header>
+      </aside>
 
-      {/* 族谱页签栏：切换 / 重命名 / 新增 / 删除多页族谱树 */}
-      {data.trees.length > 0 && (
-        <div className="tree-tabs">
-          {data.trees.map((t) => (
+      {/* ===== 右侧工作区 ===== */}
+      <div className="workspace">
+        <header className="topbar">
+          {/* 族谱页签：切换 / 重命名 / 删除 */}
+          <div className="topbar-tabs">
+            {data.trees.map((t) => (
+              <div
+                key={t.id}
+                className={`tree-tab ${t.id === data.activeTreeId ? 'active' : ''}`}
+                onClick={() => handleSwitchTree(t.id)}
+                onDoubleClick={() => startRenameTree(t)}
+                title={canEdit ? '双击可重命名' : undefined}
+              >
+                {renamingTreeId === t.id ? (
+                  <input
+                    className="tree-tab-input"
+                    value={renameValue}
+                    autoFocus
+                    onChange={(e) => setRenameValue(e.target.value)}
+                    onClick={(e) => e.stopPropagation()}
+                    onDoubleClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') commitRenameTree()
+                      if (e.key === 'Escape') setRenamingTreeId(null)
+                    }}
+                    onBlur={commitRenameTree}
+                  />
+                ) : (
+                  <>
+                    <span className="tree-tab-label">{t.title}</span>
+                    {t.persons.length > 0 && <span className="tree-tab-count">{t.persons.length}</span>}
+                    {canEdit && (
+                      <button
+                        className="tree-tab-rename"
+                        onClick={(e) => { e.stopPropagation(); startRenameTree(t) }}
+                        title="重命名这页族谱"
+                      >
+                        ✎
+                      </button>
+                    )}
+                    {canEdit && (
+                      <button
+                        className="tree-tab-close"
+                        onClick={(e) => { e.stopPropagation(); handleDeleteTree(t.id) }}
+                        title="删除此族谱"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div className="topbar-actions">
+            <div className="search-wrap">
+              <svg
+                className="search-icon"
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
+                <circle cx="11" cy="11" r="6.5" />
+                <path d="m16 16 4 4" />
+              </svg>
+              <input
+                className="search-input"
+                placeholder="搜索姓名…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {searchResults.length > 0 && search && (
+                <div className="search-dropdown">
+                  {searchResults.map((p) => (
+                    <div
+                      key={p.id}
+                      className="search-item"
+                      onClick={() => { setSelectedId(p.id); setSearch('') }}
+                    >
+                      {p.name} · 第{p.generation}世
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <span className={`role-badge ${canEdit ? 'role-admin' : 'role-viewer'}`}>
+              {canEdit ? '管理员' : '只读'}
+            </span>
+            {canEdit && (
+              <button className="btn-primary" onClick={handleAddTree}>
+                + 新增族谱
+              </button>
+            )}
+          </div>
+        </header>
+
+        <main className="main">
+          {/* 族谱总览（树形视图）与家族成员（列表视图）共用一块画布卡片 */}
+          {(nav === 'overview' || nav === 'members') && (
             <div
-              key={t.id}
-              className={`tree-tab ${t.id === data.activeTreeId ? 'active' : ''}`}
-              onClick={() => handleSwitchTree(t.id)}
-              onDoubleClick={() => startRenameTree(t)}
-              title={canEdit ? '双击可重命名' : undefined}
+              className={`tree-area ${landscape ? 'landscape-mode' : ''} ${nav === 'members' ? 'list-mode' : ''}`}
             >
-              {renamingTreeId === t.id ? (
-                <input
-                  className="tree-tab-input"
-                  value={renameValue}
-                  autoFocus
-                  onChange={(e) => setRenameValue(e.target.value)}
-                  onClick={(e) => e.stopPropagation()}
-                  onDoubleClick={(e) => e.stopPropagation()}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') commitRenameTree()
-                    if (e.key === 'Escape') setRenamingTreeId(null)
-                  }}
-                  onBlur={commitRenameTree}
-                />
+              {activePersons.length === 0 ? (
+                <div className="empty-tree">
+                  <div className="empty-icon">🌳</div>
+                  <h3>这页族谱还是空的</h3>
+                  <p>点击右上角「+ 新增族谱」，开始录入家族成员</p>
+                  {canEdit && (
+                    <button className="btn-primary" onClick={() => setShowAddForm(true)}>
+                      + 新增第一个人物
+                    </button>
+                  )}
+                </div>
+              ) : nav === 'members' ? (
+                <MemberList persons={activePersons} onSelect={handleSelectPerson} />
               ) : (
-                <>
-                  <span className="tree-tab-label">{t.title}</span>
-                  {t.persons.length > 0 && <span className="tree-tab-count">{t.persons.length}</span>}
-                  {canEdit && (
-                    <button
-                      className="tree-tab-rename"
-                      onClick={(e) => { e.stopPropagation(); startRenameTree(t) }}
-                      title="重命名这页族谱"
-                    >
-                      ✎
-                    </button>
-                  )}
-                  {canEdit && (
-                    <button
-                      className="tree-tab-close"
-                      onClick={(e) => { e.stopPropagation(); handleDeleteTree(t.id) }}
-                      title="删除此族谱"
-                    >
-                      ×
-                    </button>
-                  )}
-                </>
+                <FamilyTree
+                  data={{ rootId: activeTree?.rootId, persons: activePersons, marriages: activeMarriages }}
+                  onSelectPerson={handleSelectPerson}
+                  landscape={landscape}
+                  onToggleLandscape={toggleLandscapeMode}
+                  canEdit={canEdit}
+                  canUndo={canUndo}
+                  onUndo={handleUndo}
+                  onExportBackup={handleExportBackup}
+                  onImportBackup={handleImportBackup}
+                  onChangeView={(v) => setNav(v === 'list' ? 'members' : 'overview')}
+                />
               )}
             </div>
-          ))}
-        </div>
-      )}
+          )}
 
-      <div className="main">
-        <div className={`tree-area ${landscape ? 'landscape-mode' : ''}`}>
-          {activePersons.length === 0 ? (
-            <div className="empty-tree">
-              <div className="empty-icon">🌳</div>
-              <h3>这页族谱还是空的</h3>
-              <p>点击右上角「+ 新增人物」，开始录入家族成员</p>
-              {canEdit && (
-                <button className="btn-primary" onClick={() => setShowAddForm(true)}>
-                  + 新增第一个人物
-                </button>
+          {/* 族谱管理：多页族谱的进入 / 重命名 / 删除 */}
+          {nav === 'trees' && (
+            <section className="panel-card">
+              <div className="panel-head">
+                <div>
+                  <h2>族谱管理</h2>
+                  <p className="panel-sub">共 {data.trees.length} 页族谱，数据只存在本机浏览器</p>
+                </div>
+                {canEdit && (
+                  <button className="btn-primary" onClick={handleAddTree}>
+                    + 新增族谱
+                  </button>
+                )}
+              </div>
+
+              {data.trees.length === 0 ? (
+                <p className="panel-empty">还没有族谱，点右上角「+ 新增族谱」新建一页。</p>
+              ) : (
+                <ul className="tree-manage-list">
+                  {data.trees.map((t) => (
+                    <li
+                      key={t.id}
+                      className={`tree-manage-row ${t.id === data.activeTreeId ? 'active' : ''}`}
+                    >
+                      <div className="tm-main">
+                        <span className="tm-title">{t.title}</span>
+                        <span className="tm-meta">
+                          {t.persons.length} 位成员 · {t.marriages.length} 段婚姻
+                          {t.id === data.activeTreeId ? ' · 当前查看' : ''}
+                        </span>
+                      </div>
+                      <div className="tm-actions">
+                        <button
+                          className="tree-tool"
+                          onClick={() => { handleSwitchTree(t.id); setNav('overview') }}
+                        >
+                          进入
+                        </button>
+                        {canEdit && (
+                          <button
+                            className="tree-tool"
+                            onClick={() => {
+                              handleSwitchTree(t.id)
+                              setNav('overview')
+                              startRenameTree(t)
+                            }}
+                          >
+                            重命名
+                          </button>
+                        )}
+                        {canEdit && (
+                          <button className="tree-tool danger" onClick={() => handleDeleteTree(t.id)}>
+                            删除
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               )}
-            </div>
-          ) : (
-            <FamilyTree
-              data={{ rootId: activeTree?.rootId, persons: activePersons, marriages: activeMarriages }}
-              onSelectPerson={handleSelectPerson}
+            </section>
+          )}
+
+          {/* 设置中心：数据安全（备份 / 恢复 / 撤销）与账号信息 */}
+          {nav === 'settings' && (
+            <section className="panel-card">
+              <div className="panel-head">
+                <div>
+                  <h2>设置中心</h2>
+                  <p className="panel-sub">数据安全与账号信息</p>
+                </div>
+              </div>
+
+              <div className="panel-section">
+                <h3>数据安全</h3>
+                <p>
+                  族谱数据只保存在当前浏览器本地，不会上传服务器。换设备、清缓存或换浏览器都会看不到，
+                  建议定期「导出备份」把 JSON 文件另存一份。
+                </p>
+                <div className="panel-actions">
+                  <button className="btn-primary" onClick={handleExportBackup}>
+                    导出备份
+                  </button>
+                  <button
+                    className="btn-ghost"
+                    disabled={!canEdit}
+                    onClick={() => settingsBackupRef.current?.click()}
+                  >
+                    导入备份
+                  </button>
+                  <button className="btn-ghost" disabled={!canUndo} onClick={handleUndo}>
+                    撤销上次修改
+                  </button>
+                  <input
+                    ref={settingsBackupRef}
+                    type="file"
+                    accept="application/json,.json"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const file = e.target.files && e.target.files[0]
+                      e.target.value = ''
+                      handleImportBackup(file)
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="panel-section">
+                <h3>当前账号</h3>
+                <p>
+                  {currentAccount?.label || '只读成员'}（{canEdit ? '可编辑族谱' : '只读，不能修改'}）
+                </p>
+              </div>
+            </section>
+          )}
+
+          {/* 帮助中心：常用操作说明 */}
+          {nav === 'help' && (
+            <section className="panel-card">
+              <div className="panel-head">
+                <div>
+                  <h2>帮助中心</h2>
+                  <p className="panel-sub">常用操作速查</p>
+                </div>
+              </div>
+
+              <ul className="help-list">
+                <li>点击树上的名字，弹出此人的完整信息（父母、配偶、子女、事迹）。</li>
+                <li>按住空白处拖动可平移，滚轮或双指捏合可缩放。</li>
+                <li>画布左上角可调整缩放比例，右上角可切换树形 / 列表视图。</li>
+                <li>画布右下角：备份、恢复、撤销、横屏全屏、导出图片、打印。</li>
+                <li>编辑人物时留空父母会解除亲子关系，保存后请检查连线是否正确。</li>
+                <li>只读账号（lushi）只能查看，不能编辑、添加或删除。</li>
+              </ul>
+            </section>
+          )}
+
+          {selectedPerson && (
+            <PersonDetail
+              person={selectedPerson}
+              persons={activePersons}
+              marriages={activeMarriages}
+              canEdit={canEdit && !landscape}
               landscape={landscape}
-              onToggleLandscape={toggleLandscapeMode}
-              canEdit={canEdit}
-              canUndo={canUndo}
-              onUndo={handleUndo}
-              onExportBackup={handleExportBackup}
-              onImportBackup={handleImportBackup}
+              readonlyText={landscape ? '横屏模式仅供查看，点「退出横屏」后可编辑' : undefined}
+              onClose={() => setSelectedId(null)}
+              onEdit={(p) => { setSelectedId(null); setEditingPerson(p) }}
+              onDelete={handleDeletePerson}
+              onAddChild={handleAddChild}
+              onAddSpouse={handleAddSpouse}
             />
           )}
-        </div>
-
-        {selectedPerson && (
-          <PersonDetail
-            person={selectedPerson}
-            persons={activePersons}
-            marriages={activeMarriages}
-            canEdit={canEdit && !landscape}
-            landscape={landscape}
-            readonlyText={landscape ? '横屏模式仅供查看，点「退出横屏」后可编辑' : undefined}
-            onClose={() => setSelectedId(null)}
-            onEdit={(p) => { setSelectedId(null); setEditingPerson(p) }}
-            onDelete={handleDeletePerson}
-            onAddChild={handleAddChild}
-            onAddSpouse={handleAddSpouse}
-          />
-        )}
+        </main>
       </div>
 
       {showAddForm && (
