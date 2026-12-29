@@ -113,7 +113,6 @@ export default function App() {
   }, [data, loading])
 
   // ===== 备份 / 恢复 =====
-  const backupFileRef = useRef(null)
   const [backupMsg, setBackupMsg] = useState('')
   useEffect(() => {
     if (!backupMsg) return
@@ -139,10 +138,8 @@ export default function App() {
     setBackupMsg(`已导出 ${data.trees.length} 页族谱`)
   }
 
-  // 恢复：读 JSON 文件，校验后整体覆盖本地数据
-  const handleImportBackup = (e) => {
-    const file = e.target.files && e.target.files[0]
-    e.target.value = '' // 清空，允许再次选同一个文件
+  // 恢复：读 JSON 文件，校验后整体覆盖本地数据（文件由画布工具条选择后传进来）
+  const handleImportBackup = (file) => {
     if (!file) return
     const reader = new FileReader()
     reader.onload = () => {
@@ -586,23 +583,6 @@ export default function App() {
               + 新增族谱
             </button>
           )}
-          {canEdit && (
-            <>
-              <button className="btn-logout" onClick={handleExportBackup} title="把全部族谱导出为 JSON 文件">
-                备份
-              </button>
-              <button className="btn-logout" onClick={() => backupFileRef.current?.click()} title="从 JSON 备份文件恢复">
-                恢复
-              </button>
-              <input
-                ref={backupFileRef}
-                type="file"
-                accept="application/json,.json"
-                style={{ display: 'none' }}
-                onChange={handleImportBackup}
-              />
-            </>
-          )}
           <button className="btn-logout" onClick={handleLogout}>
             退出登录
           </button>
@@ -682,6 +662,9 @@ export default function App() {
               onSelectPerson={handleSelectPerson}
               landscape={landscape}
               onToggleLandscape={toggleLandscapeMode}
+              canEdit={canEdit}
+              onExportBackup={handleExportBackup}
+              onImportBackup={handleImportBackup}
             />
           )}
         </div>
