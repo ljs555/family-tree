@@ -113,10 +113,10 @@ export default function App() {
   }, [data, loading])
 
   const handleSelectPerson = useCallback((id) => {
-    // 横屏模式下点人物：先退回竖屏，否则人物弹窗会出现在旋转画布之外
-    setLandscape(false)
+    // 横屏模式下只用于整体查看族谱，点节点不打开人物详情/编辑
+    if (landscape) return
     setSelectedId(id)
-  }, [])
+  }, [landscape])
 
   // 当前激活的族谱树（"页"）
   const activeTree = useMemo(() => {
