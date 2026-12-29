@@ -4,7 +4,7 @@ import PersonDetail from './PersonDetail'
 import PersonForm from './PersonForm'
 import ParticleIntro from './ParticleIntro'
 import { sampleData } from './sampleData'
-import { loadTree, saveTree } from './cloud'
+import { loadTree, saveTree, loadPrev } from './cloud'
 
 // 生成短 id
 const genId = () => 'p' + Math.random().toString(36).slice(2, 8)
@@ -91,6 +91,9 @@ export default function App() {
 
   // 启动时加载族谱数据（多份族谱模型 { trees, activeTreeId }）
   const [loading, setLoading] = useState(true)
+  // 撤销：skipPrevRef 标记“这次保存不要覆盖快照”；canUndo 控制按钮是否可点
+  const skipPrevRef = useRef(false)
+  const [canUndo, setCanUndo] = useState(false)
   useEffect(() => {
     let cancelled = false
     ;(async () => {
@@ -108,9 +111,25 @@ export default function App() {
   // 数据变化时持久化（降级本地缓存，不阻塞 UI）
   useEffect(() => {
     if (data && !loading) {
-      saveTree(data)
+      // 撤销动作本身不再写快照，否则会把“撤销前的状态”冲掉
+      saveTree(data, { keepPrev: skipPrevRef.current })
+      skipPrevRef.current = false
+      setCanUndo(true)
     }
   }, [data, loading])
+
+  // 撤销上一次修改：回到上一步的数据（只能退一步）
+  const handleUndo = () => {
+    const prev = loadPrev()
+    if (!prev || !prev.trees?.length) {
+      setBackupMsg('没有可撤销的修改')
+      return
+    }
+    skipPrevRef.current = true // 这次写回不再覆盖快照
+    setData(prev)
+    setSelectedId(null)
+    setBackupMsg('已撤销上一次修改')
+  }
 
   // ===== 备份 / 恢复 =====
   const [backupMsg, setBackupMsg] = useState('')
@@ -663,6 +682,8 @@ export default function App() {
               landscape={landscape}
               onToggleLandscape={toggleLandscapeMode}
               canEdit={canEdit}
+              canUndo={canUndo}
+              onUndo={handleUndo}
               onExportBackup={handleExportBackup}
               onImportBackup={handleImportBackup}
             />

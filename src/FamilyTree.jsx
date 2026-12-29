@@ -72,7 +72,7 @@ const DEFAULT_BEHAVIORS = [
   { type: 'zoom-canvas', trigger: ['pinch'], sensitivity: 0.6 },
 ]
 
-export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLandscape, canEdit, onExportBackup, onImportBackup }) {
+export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLandscape, canEdit, canUndo, onUndo, onExportBackup, onImportBackup }) {
   const containerRef = useRef(null)
   const graphRef = useRef(null)
   const backupInputRef = useRef(null) // 隐藏的文件选择框，供“恢复”按钮触发
@@ -291,6 +291,14 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
               </button>
               <button className="tree-tool" onClick={() => backupInputRef.current?.click()} title="从 JSON 备份文件恢复">
                 恢复
+              </button>
+              <button
+                className="tree-tool"
+                onClick={onUndo}
+                disabled={!canUndo}
+                title="回到上一次修改前的数据（只能退一步）"
+              >
+                撤销
               </button>
               <input
                 ref={backupInputRef}

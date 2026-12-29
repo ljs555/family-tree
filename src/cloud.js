@@ -11,6 +11,7 @@
 
 const LOCAL_KEY = 'family.trees'
 const LEGACY_KEY = 'family.tree' // 旧的单份族谱 key，迁移用
+const PREV_KEY = 'family.trees.prev' // 上一次的数据快照，供“撤销上次修改”使用
 
 function readLocal() {
   try {
@@ -25,11 +26,28 @@ function readLocal() {
   }
 }
 
-function writeLocal(data) {
+// 写入本地；每次写入前把旧数据存到 PREV_KEY，误删/误改可以撤销一次
+function writeLocal(data, { keepPrev = false } = {}) {
   try {
-    localStorage.setItem(LOCAL_KEY, JSON.stringify(data))
+    const next = JSON.stringify(data)
+    if (!keepPrev) {
+      const current = localStorage.getItem(LOCAL_KEY)
+      if (current && current !== next) localStorage.setItem(PREV_KEY, current)
+    }
+    localStorage.setItem(LOCAL_KEY, next)
   } catch (e) {
     // ignore
+  }
+}
+
+// 读取上一次的数据快照（没有则返回 null）
+export function loadPrev() {
+  try {
+    const raw = localStorage.getItem(PREV_KEY)
+    const parsed = raw ? JSON.parse(raw) : null
+    return parsed && Array.isArray(parsed.trees) ? parsed : null
+  } catch (e) {
+    return null
   }
 }
 
@@ -95,7 +113,7 @@ export async function loadTree({ seed = null } = {}) {
 }
 
 // 保存多份族谱模型到本地
-export async function saveTree(model) {
-  writeLocal(model)
+export async function saveTree(model, options = {}) {
+  writeLocal(model, options)
   return { ok: true }
 }
