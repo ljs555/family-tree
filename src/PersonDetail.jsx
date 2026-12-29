@@ -1,7 +1,7 @@
 // 人物信息弹窗：点击节点后弹出，展示此人的全部信息（含父母、配偶、子女）
 // canEdit 为 true 时显示编辑/添加子女/删除按钮，否则只读
 // 说明：父母、配偶、子女都从 marriages 里推导，兼容示例数据里没写 fatherId/motherId 的情况
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export default function PersonDetail({
   person,
@@ -17,11 +17,24 @@ export default function PersonDetail({
 }) {
   if (!person) return null
 
-  // 记录弹窗打开的时刻：手机上点节点会紧跟一次「幽灵点击」，
-  // 会落到遮罩上把刚打开的弹窗立刻关掉（表现为闪一下就没了），这里加 400ms 保护
+  // 手机上点节点后浏览器会补发一次「幽灵点击」，落在遮罩上会把刚弹出的窗口立刻关掉。
+  // 这里要求：必须是「在遮罩空白处按下 → 再抬起」，并且距打开超过 600ms，才允许关闭
   const openedAt = useRef(Date.now())
-  const handleOverlayClick = () => {
-    if (Date.now() - openedAt.current < 400) return
+  const pressedOnOverlay = useRef(false)
+  // 打开后的 350ms 内整个弹窗不接收触摸，彻底挡住紧跟而来的幽灵点击（连 ✕ 也挡）
+  const [interactive, setInteractive] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setInteractive(true), 350)
+    return () => clearTimeout(timer)
+  }, [])
+  const handleOverlayPointerDown = (e) => {
+    pressedOnOverlay.current = e.target === e.currentTarget
+  }
+  const handleOverlayClick = (e) => {
+    if (e.target !== e.currentTarget) return
+    if (!pressedOnOverlay.current) return
+    pressedOnOverlay.current = false
+    if (Date.now() - openedAt.current < 600) return
     onClose?.()
   }
 
@@ -54,7 +67,11 @@ export default function PersonDetail({
   const nameOf = (id) => (id && byId[id] ? byId[id].name : '')
 
   return (
-    <div className={`modal-overlay ${landscape ? 'is-landscape' : ''}`} onClick={handleOverlayClick}>
+    <div
+      className={`modal-overlay ${landscape ? 'is-landscape' : ''} ${interactive ? '' : 'no-touch'}`}
+      onPointerDown={handleOverlayPointerDown}
+      onClick={handleOverlayClick}
+    >
       <div className="person-modal" onClick={(e) => e.stopPropagation()}>
         <div className="detail-header">
           <h2>{person.name}</h2>

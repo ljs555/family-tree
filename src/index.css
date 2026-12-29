@@ -1002,7 +1002,11 @@ body {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  z-index: 200;
+  z-index: 200;}
+
+/* 刚打开的一瞬间不接收触摸，避免手机上「幽灵点击」把弹窗立刻关掉 */
+.modal-overlay.no-touch {
+  pointer-events: none;
 }
 
 .person-modal {
