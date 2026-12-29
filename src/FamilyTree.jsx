@@ -69,35 +69,9 @@ async function fitViewForScreen(graph, bbox, width, height) {
 export default function FamilyTree({ data, onSelectPerson }) {
   const containerRef = useRef(null)
   const graphRef = useRef(null)
-  // 外层容器：横屏模式时对它的子元素做旋转与全屏
-  const stageRef = useRef(null)
   const [err, setErr] = useState(null)
   // 导出/打印的提示文案，2.6 秒后自动消失
   const [toast, setToast] = useState('')
-  // 是否进入“横屏查看”模式（手机端把画布旋转 90° 铺满屏幕）
-  const [landscape, setLandscape] = useState(false)
-
-  // 横屏切换：优先「全屏 + 锁定横屏方向」，这样文字仍是正向的；
-  // 不支持方向锁定（典型是 iOS Safari）时，退回 CSS 旋转铺满屏幕
-  const toggleLandscape = async () => {
-    if (landscape) {
-      setLandscape(false)
-      try {
-        if (document.fullscreenElement) await document.exitFullscreen()
-      } catch (e) { /* 忽略 */ }
-      return
-    }
-    try {
-      if (!stageRef.current?.requestFullscreen) throw new Error('不支持全屏')
-      await stageRef.current.requestFullscreen()
-      if (!screen.orientation?.lock) throw new Error('不支持方向锁定')
-      await screen.orientation.lock('landscape')
-      setToast('已切到横屏（正向显示）')
-    } catch (e) {
-      setLandscape(true)
-      setToast('已横屏铺满显示，建议把手机横过来看')
-    }
-  }
 
   useEffect(() => {
     if (!toast) return
@@ -112,6 +86,7 @@ export default function FamilyTree({ data, onSelectPerson }) {
     let handleResize
     let handleWheel
     let resizeObserver
+
     try {
       const { nodes, edges } = buildGraphData(data)
       // 内容包围盒（用于渲染后的自适应缩放）
@@ -300,14 +275,12 @@ export default function FamilyTree({ data, onSelectPerson }) {
   }
 
   return (
-    <div ref={stageRef} className={`tree-stage ${landscape ? 'is-landscape' : ''}`}>
-      <div ref={containerRef} className="tree-canvas">
-        {err && (
-          <div style={{ position: 'absolute', top: 0, left: 0, background: '#fee', color: '#c00', padding: 12, fontSize: 12, whiteSpace: 'pre-wrap' }}>
-            {err}
-          </div>
-        )}
-      </div>
+    <div ref={containerRef} style={{ width: '100%', height: '100%', position: 'relative' }}>
+      {err && (
+        <div style={{ position: 'absolute', top: 0, left: 0, background: '#fee', color: '#c00', padding: 12, fontSize: 12, whiteSpace: 'pre-wrap' }}>
+          {err}
+        </div>
+      )}
       {!err && (
         <div className="tree-tools">
           <button className="tree-tool" onClick={handleExport} title="把当前视图保存为 PNG 图片">
@@ -315,9 +288,6 @@ export default function FamilyTree({ data, onSelectPerson }) {
           </button>
           <button className="tree-tool" onClick={handlePrint} title="按 A4 横向打印">
             打印
-          </button>
-          <button className="tree-tool" onClick={toggleLandscape} title="把族谱树旋转成横屏铺满屏幕">
-            {landscape ? '退出横屏' : '横屏'}
           </button>
         </div>
       )}

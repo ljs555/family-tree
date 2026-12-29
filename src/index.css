@@ -256,21 +256,22 @@ body {
   color: #4a7ee0;
 }
 
-/* 重命名输入框：固定深色字 + 蓝框，保证在任何页签底色上都看得清
-   （激活页签的文字是白色，输入框若继承白色会白底白字看不见） */
+/* 重命名输入框：固定深色文字 + 纯白底，避免激活页签上「白字+白底」看不清 */
 .tree-tab-input {
   width: 110px;
-  padding: 2px 6px;
+  padding: 3px 7px;
   font-size: 13px;
   font-family: inherit;
   color: #1f2a3a;
-  font-weight: 500;
-  caret-color: #4a7ee0;
-  background: #fff;
+  background: #ffffff;
   border: 1px solid #4a7ee0;
   border-radius: 6px;
   outline: none;
-  box-shadow: 0 0 0 2px rgba(74, 126, 224, 0.18);
+  box-shadow: 0 0 0 2px rgba(74, 126, 224, 0.25);
+}
+
+.tree-tab-input::selection {
+  background: rgba(74, 126, 224, 0.25);
 }
 
 /* ===== 手机端页签栏 =====
@@ -1062,38 +1063,6 @@ body {
     max-height: 88vh;
     padding: 16px;
   }
-}
-
-/* ===== 画布外框 ===== */
-.tree-stage {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-
-.tree-canvas {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-
-/* 横屏查看：浮层铺满屏幕，画布宽高互换后整体旋转 90°，
-   按钮放在旋转层之外，保持正向可点 */
-.tree-stage.is-landscape {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  background: #f3ebd9;
-}
-
-.tree-stage.is-landscape .tree-canvas {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 100vh;
-  height: 100vw;
-  transform: translate(-50%, -50%) rotate(90deg);
-  transform-origin: center center;
 }
 
 /* ===== 画布右下角的导出/打印工具条 ===== */
