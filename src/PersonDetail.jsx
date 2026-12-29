@@ -7,6 +7,7 @@ export default function PersonDetail({
   persons = [],
   marriages = [],
   canEdit,
+  readonlyText,
   onClose,
   onEdit,
   onDelete,
@@ -105,7 +106,7 @@ export default function PersonDetail({
             </button>
           </div>
         ) : (
-          <div className="readonly-hint">🔒 你当前为只读权限，无法编辑族谱</div>
+          <div className="readonly-hint">{readonlyText || '🔒 你当前为只读权限，无法编辑族谱'}</div>
         )}
       </div>
     </div>

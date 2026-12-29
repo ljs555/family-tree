@@ -113,10 +113,9 @@ export default function App() {
   }, [data, loading])
 
   const handleSelectPerson = useCallback((id) => {
-    // 横屏模式下只用于整体查看族谱，点节点不打开人物详情/编辑
-    if (landscape) return
+    // 横屏下也可以查看人物信息，只是弹窗里不给编辑/添加按钮（见 PersonDetail 的 canEdit）
     setSelectedId(id)
-  }, [landscape])
+  }, [])
 
   // 当前激活的族谱树（"页"）
   const activeTree = useMemo(() => {
@@ -563,7 +562,8 @@ export default function App() {
             person={selectedPerson}
             persons={activePersons}
             marriages={activeMarriages}
-            canEdit={canEdit}
+            canEdit={canEdit && !landscape}
+            readonlyText={landscape ? '横屏模式仅供查看，点「退出横屏」后可编辑' : undefined}
             onClose={() => setSelectedId(null)}
             onEdit={(p) => { setSelectedId(null); setEditingPerson(p) }}
             onDelete={handleDeletePerson}
