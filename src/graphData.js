@@ -62,6 +62,20 @@ export function buildGraphData(data) {
     })
   })
 
+  // 2.1 兼容只在人物上写了 fatherId / motherId、却没写进 marriages.children 的数据：
+  // 把这类人物补挂到父母所在家庭下，否则他会被当成“根家庭”排到最上面一排，
+  // 还会拉出一条横穿画面的长连线
+  data.persons.forEach((p) => {
+    const parentId = p.fatherId || p.motherId
+    if (!parentId) return
+    const parentFam = spouseFamily[parentId]
+    const childFam = spouseFamily[p.id]
+    if (!parentFam || !childFam || parentFam.id === childFam.id) return
+    if (!childrenOf[parentFam.id].includes(childFam.id)) {
+      childrenOf[parentFam.id].push(childFam.id)
+    }
+  })
+
   // 3. 找根家庭
   const hasParent = {}
   Object.values(childrenOf).forEach((childFams) => {
@@ -72,7 +86,10 @@ export function buildGraphData(data) {
   // 4. 自底向上计算每个家庭子树宽度
   const subtreeWidth = {}
 
-  function measure(famId) {
+  function measure(famId, seen = new Set()) {
+    // 数据异常（互为父母）时防止无限递归
+    if (seen.has(famId)) return 0
+    seen.add(famId)
     const f = families.find((ff) => ff.id === famId)
     const selfW = (f.husbandId && f.wifeId) ? NODE_W * 2 + SPOUSE_GAP : NODE_W
     const childFams = childrenOf[famId] || []
@@ -81,7 +98,7 @@ export function buildGraphData(data) {
       return selfW
     }
     let w = 0
-    childFams.forEach((cid) => (w += measure(cid)))
+    childFams.forEach((cid) => (w += measure(cid, seen)))
     w += FAMILY_GAP * (childFams.length - 1)
     subtreeWidth[famId] = Math.max(selfW, w)
     return subtreeWidth[famId]
@@ -92,18 +109,20 @@ export function buildGraphData(data) {
   const famX = {}
   const famY = {}
 
-  function place(famId, x, y) {
+  function place(famId, x, y, seen = new Set()) {
+    if (seen.has(famId)) return
+    seen.add(famId)
     famX[famId] = x
     famY[famId] = y
     const childFams = childrenOf[famId] || []
     if (childFams.length === 0) return
     let totalW = 0
-    childFams.forEach((cid) => (totalW += subtreeWidth[cid]))
+    childFams.forEach((cid) => (totalW += subtreeWidth[cid] || 0))
     totalW += FAMILY_GAP * (childFams.length - 1)
     let curX = x - totalW / 2
     childFams.forEach((cid) => {
-      const cw = subtreeWidth[cid]
-      place(cid, curX + cw / 2, y + GEN_GAP)
+      const cw = subtreeWidth[cid] || 0
+      place(cid, curX + cw / 2, y + GEN_GAP, seen)
       curX += cw + FAMILY_GAP
     })
   }
