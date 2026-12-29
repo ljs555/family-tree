@@ -1,6 +1,7 @@
 // 人物信息弹窗：点击节点后弹出，展示此人的全部信息（含父母、配偶、子女）
 // canEdit 为 true 时显示编辑/添加子女/删除按钮，否则只读
 // 说明：父母、配偶、子女都从 marriages 里推导，兼容示例数据里没写 fatherId/motherId 的情况
+import { useRef } from 'react'
 
 export default function PersonDetail({
   person,
@@ -15,6 +16,14 @@ export default function PersonDetail({
   onAddChild,
 }) {
   if (!person) return null
+
+  // 记录弹窗打开的时刻：手机上点节点会紧跟一次「幽灵点击」，
+  // 会落到遮罩上把刚打开的弹窗立刻关掉（表现为闪一下就没了），这里加 400ms 保护
+  const openedAt = useRef(Date.now())
+  const handleOverlayClick = () => {
+    if (Date.now() - openedAt.current < 400) return
+    onClose?.()
+  }
 
   const byId = {}
   persons.forEach((p) => {
@@ -45,7 +54,7 @@ export default function PersonDetail({
   const nameOf = (id) => (id && byId[id] ? byId[id].name : '')
 
   return (
-    <div className={`modal-overlay ${landscape ? 'is-landscape' : ''}`} onClick={onClose}>
+    <div className={`modal-overlay ${landscape ? 'is-landscape' : ''}`} onClick={handleOverlayClick}>
       <div className="person-modal" onClick={(e) => e.stopPropagation()}>
         <div className="detail-header">
           <h2>{person.name}</h2>
