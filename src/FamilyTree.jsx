@@ -230,6 +230,23 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
     const pointers = new Map()
     let lastDist = 0
 
+    // 旋转后 G6 自己的命中判定会错位（它按未旋转的坐标算），所以点击节点由这里自己判断
+    const NODE_W = 76
+    const NODE_H = 40
+    const hitTest = (localX, localY) => {
+      const zoom = graph.getZoom()
+      const halfW = (NODE_W * zoom) / 2 + 2
+      const halfH = (NODE_H * zoom) / 2 + 2
+      const ids = (data?.persons || []).map((p) => p.id)
+      for (const id of ids) {
+        const pos = graph.getElementPosition(id)
+        if (!pos) continue
+        const [cx, cy] = graph.getCanvasByViewport(pos)
+        if (Math.abs(localX - cx) <= halfW && Math.abs(localY - cy) <= halfH) return id
+      }
+      return null
+    }
+
     // 屏幕坐标 → 画布局部坐标（用于双指缩放的中心点）
     const toLocal = (clientX, clientY) => {
       const rect = el.getBoundingClientRect()
@@ -237,7 +254,7 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
     }
 
     const onDown = (e) => {
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0 })
       if (pointers.size === 2) {
         const [a, b] = [...pointers.values()]
         lastDist = Math.hypot(a.x - b.x, a.y - b.y)
@@ -251,6 +268,7 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
       const prevY = p.y
       p.x = e.clientX
       p.y = e.clientY
+      p.moved += Math.abs(p.x - prevX) + Math.abs(p.y - prevY)
 
       if (pointers.size === 1) {
         graph.translateBy([p.y - prevY, -(p.x - prevX)], false)
@@ -272,21 +290,30 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
     }
 
     const onUp = (e) => {
+      const p = pointers.get(e.pointerId)
       pointers.delete(e.pointerId)
       if (pointers.size < 2) lastDist = 0
+      // 轻点（几乎没移动）当作点击节点：屏幕上点哪就换算成画布坐标再查找
+      if (p && p.moved < 8 && pointers.size === 0) {
+        const [localX, localY] = toLocal(e.clientX, e.clientY)
+        const id = hitTest(localX, localY)
+        if (id) onSelectPerson?.(id)
+      }
     }
 
-    el.addEventListener('pointerdown', onDown)
-    el.addEventListener('pointermove', onMove)
-    el.addEventListener('pointerup', onUp)
-    el.addEventListener('pointercancel', onUp)
+    // 用捕获阶段监听：G6 在 canvas 上会拦掉指针事件（stopPropagation），
+    // 挂在父元素上的冒泡监听收不到，横屏下会点不动节点
+    el.addEventListener('pointerdown', onDown, true)
+    el.addEventListener('pointermove', onMove, true)
+    el.addEventListener('pointerup', onUp, true)
+    el.addEventListener('pointercancel', onUp, true)
     return () => {
-      el.removeEventListener('pointerdown', onDown)
-      el.removeEventListener('pointermove', onMove)
-      el.removeEventListener('pointerup', onUp)
-      el.removeEventListener('pointercancel', onUp)
+      el.removeEventListener('pointerdown', onDown, true)
+      el.removeEventListener('pointermove', onMove, true)
+      el.removeEventListener('pointerup', onUp, true)
+      el.removeEventListener('pointercancel', onUp, true)
     }
-  }, [landscape, data])
+  }, [landscape, data, onSelectPerson])
 
   // 把当前画布内容合成到纸张底色上（画布本身是透明的，直接导出会是黑/透明底）
   const buildPaperImage = async () => {
