@@ -66,6 +66,12 @@ async function fitViewForScreen(graph, bbox, width, height) {
   await graph.translateBy([width / 2 - center[0], height / 2 - center[1]], false)
 }
 
+// 画布默认手势：拖动平移 + 双指缩放（滚轮缩放另见 handleWheel）
+const DEFAULT_BEHAVIORS = [
+  'drag-canvas',
+  { type: 'zoom-canvas', trigger: ['pinch'], sensitivity: 0.6 },
+]
+
 export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLandscape }) {
   const containerRef = useRef(null)
   const graphRef = useRef(null)
@@ -137,13 +143,7 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
             radius: (d) => (d.data?.kind === 'child' ? 10 : 0),
           },
         },
-        behaviors: [
-          'drag-canvas',
-          // 双指(pinch)缩放交给 G6：注意 G6 的 trigger 数组只要包含 pinch，
-          // 就只绑定双指而不会绑定滚轮，所以滚轮缩放另写监听（见下面的 handleWheel）
-          { type: 'zoom-canvas', trigger: ['pinch'], sensitivity: 0.6 },
-          // 注意：不启用 drag-element，节点固定不可拖动
-        ],
+        behaviors: DEFAULT_BEHAVIORS,
         // 限制缩放范围，避免放大到过大导致重绘开销剧增、卡顿
         zoomRange: [ZOOM_MIN, ZOOM_MAX],
         // 移动端开启更高性能的渲染：关闭阴影等（在 node 配置里已按 isMobile 处理）
@@ -212,6 +212,81 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
       graphRef.current = null
     }
   }, [data, onSelectPerson])
+
+  // 横屏模式下画布被 CSS 旋转了 90°，G6 自带手势仍按屏幕坐标计算，方向会错乱。
+  // 这里关掉自带手势，用自定义指针处理把屏幕位移换算回画布坐标：
+  // 旋转 90° 后「屏幕 x ↔ 画布 y」互换，所以画布平移量 = (Δy, -Δx)。
+  useEffect(() => {
+    const graph = graphRef.current
+    const el = containerRef.current
+    if (!graph || !el) return
+
+    if (!landscape) {
+      graph.setBehaviors(DEFAULT_BEHAVIORS)
+      return
+    }
+
+    graph.setBehaviors([])
+    const pointers = new Map()
+    let lastDist = 0
+
+    // 屏幕坐标 → 画布局部坐标（用于双指缩放的中心点）
+    const toLocal = (clientX, clientY) => {
+      const rect = el.getBoundingClientRect()
+      return [clientY - rect.top, el.clientHeight - (clientX - rect.left)]
+    }
+
+    const onDown = (e) => {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()]
+        lastDist = Math.hypot(a.x - b.x, a.y - b.y)
+      }
+    }
+
+    const onMove = (e) => {
+      const p = pointers.get(e.pointerId)
+      if (!p) return
+      const prevX = p.x
+      const prevY = p.y
+      p.x = e.clientX
+      p.y = e.clientY
+
+      if (pointers.size === 1) {
+        graph.translateBy([p.y - prevY, -(p.x - prevX)], false)
+        return
+      }
+
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()]
+        const dist = Math.hypot(a.x - b.x, a.y - b.y)
+        if (lastDist > 0 && dist > 0) {
+          const current = graph.getZoom()
+          const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, current * (dist / lastDist)))
+          if (next !== current) {
+            graph.zoomTo(next, false, toLocal((a.x + b.x) / 2, (a.y + b.y) / 2))
+          }
+        }
+        lastDist = dist
+      }
+    }
+
+    const onUp = (e) => {
+      pointers.delete(e.pointerId)
+      if (pointers.size < 2) lastDist = 0
+    }
+
+    el.addEventListener('pointerdown', onDown)
+    el.addEventListener('pointermove', onMove)
+    el.addEventListener('pointerup', onUp)
+    el.addEventListener('pointercancel', onUp)
+    return () => {
+      el.removeEventListener('pointerdown', onDown)
+      el.removeEventListener('pointermove', onMove)
+      el.removeEventListener('pointerup', onUp)
+      el.removeEventListener('pointercancel', onUp)
+    }
+  }, [landscape, data])
 
   // 把当前画布内容合成到纸张底色上（画布本身是透明的，直接导出会是黑/透明底）
   const buildPaperImage = async () => {
