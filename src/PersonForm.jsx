@@ -31,7 +31,13 @@ export default function PersonForm({ person, persons, marriages = [], preset, on
   }
 
   // 显示标题：编辑 / 新增 / 添加子女
-  const title = person?.id ? '编辑人物' : preset?.fatherId || preset?.motherId ? '添加子女' : '新增人物'
+  const title = person?.id
+    ? '编辑人物'
+    : preset?.spouseOf
+      ? '添加配偶'
+      : preset?.fatherId || preset?.motherId
+        ? '添加子女'
+        : '新增人物'
 
   return (
     <div className="form-overlay">

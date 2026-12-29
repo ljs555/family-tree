@@ -348,27 +348,50 @@ export default function App() {
         })
         attachChildToParents(marriages, form.id, form.fatherId || '', form.motherId || '')
       } else {
-        // 新增
-        const newPerson = { ...form, id: genId() }
+        // 新增（配偶候选里可能带 spouseOf，表示“给谁添加配偶”，不写进人物数据）
+        const { spouseOf, ...personData } = form
+        const newPerson = { ...personData, id: genId() }
         persons.push(newPerson)
 
-        // 若只填了父或母，自动补全配偶，保证挂到同一段婚姻下
-        let fatherId = form.fatherId || ''
-        let motherId = form.motherId || ''
+        if (spouseOf) {
+          // 给已有的人添加配偶：优先补全 TA 那条缺一方的婚姻，否则新建一段婚姻
+          const target = persons.find((p) => p.id === spouseOf)
+          const isNewMale = newPerson.gender === '男'
+          let marriage = marriages.find(
+            (m) =>
+              (m.husbandId === spouseOf && !m.wifeId) || (m.wifeId === spouseOf && !m.husbandId)
+          )
+          if (marriage) {
+            if (marriage.husbandId === spouseOf) marriage.wifeId = newPerson.id
+            else marriage.husbandId = newPerson.id
+          } else {
+            marriages.push({
+              id: genId(),
+              husbandId: isNewMale ? newPerson.id : spouseOf,
+              wifeId: isNewMale ? spouseOf : newPerson.id,
+              children: [],
+            })
+          }
+          if (target && !tree.rootId) tree.rootId = target.id
+        } else {
+          // 若只填了父或母，自动补全配偶，保证挂到同一段婚姻下
+          let fatherId = form.fatherId || ''
+          let motherId = form.motherId || ''
 
-        if (fatherId && !motherId) {
-          const spouseMarriage = marriages.find(
-            (m) => m.husbandId === fatherId && m.wifeId
-          )
-          if (spouseMarriage) motherId = spouseMarriage.wifeId
-        } else if (motherId && !fatherId) {
-          const spouseMarriage = marriages.find(
-            (m) => m.wifeId === motherId && m.husbandId
-          )
-          if (spouseMarriage) fatherId = spouseMarriage.husbandId
+          if (fatherId && !motherId) {
+            const spouseMarriage = marriages.find(
+              (m) => m.husbandId === fatherId && m.wifeId
+            )
+            if (spouseMarriage) motherId = spouseMarriage.wifeId
+          } else if (motherId && !fatherId) {
+            const spouseMarriage = marriages.find(
+              (m) => m.wifeId === motherId && m.husbandId
+            )
+            if (spouseMarriage) fatherId = spouseMarriage.husbandId
+          }
+
+          attachChildToParents(marriages, newPerson.id, fatherId, motherId)
         }
-
-        attachChildToParents(marriages, newPerson.id, fatherId, motherId)
 
         // 若新增的是第一个人物，且 rootId 为空，则设其为根
         if (!tree.rootId) tree.rootId = newPerson.id
@@ -380,6 +403,18 @@ export default function App() {
     setAddChildPreset(null)
     // 编辑保存后重新打开该人物的信息弹窗，让用户直接看到修改结果
     if (form.id) setSelectedId(form.id)
+  }
+
+  // 给已有的人添加配偶：性别取相反、世代相同，保存时自动建立婚姻关系
+  const handleAddSpouse = (person) => {
+    if (!canEdit || !person) return
+    setSelectedId(null)
+    setAddChildPreset({
+      spouseOf: person.id,
+      gender: person.gender === '女' ? '男' : '女',
+      generation: person.generation || 1,
+    })
+    setShowAddForm(true)
   }
 
   // 点击某节点后，为其添加子女：根据性别预填父/母，世代 +1
@@ -663,6 +698,7 @@ export default function App() {
             onEdit={(p) => { setSelectedId(null); setEditingPerson(p) }}
             onDelete={handleDeletePerson}
             onAddChild={handleAddChild}
+            onAddSpouse={handleAddSpouse}
           />
         )}
       </div>

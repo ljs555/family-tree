@@ -14,6 +14,7 @@ export default function PersonDetail({
   onEdit,
   onDelete,
   onAddChild,
+  onAddSpouse,
 }) {
   if (!person) return null
 
@@ -127,6 +128,9 @@ export default function PersonDetail({
             </button>
             <button className="btn-add-child" onClick={() => onAddChild?.(person)}>
               + 添加子女
+            </button>
+            <button className="btn-add-child" onClick={() => onAddSpouse?.(person)}>
+              + 添加配偶
             </button>
             <button className="btn-danger btn-delete" onClick={() => onDelete?.(person.id)}>
               删除此人
