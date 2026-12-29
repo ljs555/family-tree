@@ -8,26 +8,53 @@
     <meta name="expires" content="0" />
     <title>家族族谱 · 修谱协作平台</title>
     <script>
-      // 版本自动刷新：每次发版更新此版本号，客户端检测到版本变化时自动强刷一次
+      // ===== 发版自动刷新 =====
+      // 原理：构建时把 __BUILD_VERSION__ 换成时间戳，同时生成 version.json。
+      // 页面一直开着时定时（以及切回页面时）去拉 version.json，
+      // 一旦发现线上版本号和自己不一致，就带时间戳参数重新打开页面，
+      // 这样能绕过 GitHub Pages 给 index.html 的 10 分钟浏览器缓存，立刻看到新界面。
       (function () {
-        var APP_VERSION = '__BUILD_VERSION__';
-        try {
-          var KEY = 'family.app.version';
-          var cached = localStorage.getItem(KEY);
-          if (cached && cached !== APP_VERSION) {
-            // 版本已更新，自动强制刷新一次以加载最新代码
-            localStorage.setItem(KEY, APP_VERSION);
-            if (!sessionStorage.getItem('family.versionReloaded')) {
-              sessionStorage.setItem('family.versionReloaded', '1');
-              location.reload();
-            }
-          } else {
-            localStorage.setItem(KEY, APP_VERSION);
-          }
-        } catch (e) {
-          /* ignore */
+        var APP_VERSION = '__BUILD_VERSION__'
+        // 开发环境（vite dev）不比对版本，交给 Vite 热更新
+        if (!APP_VERSION || APP_VERSION === 'dev') return
+
+        var reloading = false
+
+        function forceReload(version) {
+          if (reloading) return
+          reloading = true
+          // 用 replace 不留历史记录；?v=新版本号 是一个全新 URL，浏览器必须重新请求 index.html
+          var url = location.pathname + '?v=' + encodeURIComponent(version) + location.hash
+          location.replace(url)
         }
-      })();
+
+        function check() {
+          if (reloading) return
+          // ?t=时间戳 再配合 no-store，保证每次都拿到服务器最新的 version.json
+          var url = new URL('version.json', location.href)
+          url.search = '?t=' + Date.now()
+          fetch(url.toString(), { cache: 'no-store' })
+            .then(function (res) {
+              return res.ok ? res.json() : null
+            })
+            .then(function (data) {
+              if (data && data.version && data.version !== APP_VERSION) {
+                forceReload(data.version)
+              }
+            })
+            .catch(function () {
+              /* 离线或还没部署 version.json 时忽略 */
+            })
+        }
+
+        // 打开页面先查一次，之后每 20 秒查一次；切回标签页/窗口时也立刻查
+        check()
+        setInterval(check, 20000)
+        window.addEventListener('focus', check)
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden) check()
+        })
+      })()
     </script>
   </head>
   <body>
