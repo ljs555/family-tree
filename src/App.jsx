@@ -652,6 +652,33 @@ export default function App() {
           ))}
         </nav>
 
+        {/* 数据操作：备份 / 恢复 / 撤销（原来在画布底部，统一收到导航栏里） */}
+        <div className="sidebar-actions">
+          <button
+            className="side-action"
+            onClick={handleExportBackup}
+            title="把全部族谱导出为 JSON 备份文件"
+          >
+            备份
+          </button>
+          <button
+            className="side-action"
+            onClick={() => settingsBackupRef.current?.click()}
+            disabled={!canEdit}
+            title="从 JSON 备份文件恢复（仅管理员）"
+          >
+            恢复
+          </button>
+          <button
+            className="side-action"
+            onClick={handleUndo}
+            disabled={!canEdit || !canUndo}
+            title="回到上一次修改前的数据（只能退一步）"
+          >
+            撤销
+          </button>
+        </div>
+
         {/* 栏底树影 + 账号信息 */}
         <div className="sidebar-deco" />
         <div className="sidebar-foot">
@@ -789,11 +816,6 @@ export default function App() {
                   onSelectPerson={handleSelectPerson}
                   landscape={landscape}
                   onToggleLandscape={toggleLandscapeMode}
-                  canEdit={canEdit}
-                  canUndo={canUndo}
-                  onUndo={handleUndo}
-                  onExportBackup={handleExportBackup}
-                  onImportBackup={handleImportBackup}
                   onChangeView={(v) => setNav(v === 'list' ? 'members' : 'overview')}
                 />
               )}
@@ -893,17 +915,6 @@ export default function App() {
                   <button className="btn-ghost" disabled={!canUndo} onClick={handleUndo}>
                     撤销上次修改
                   </button>
-                  <input
-                    ref={settingsBackupRef}
-                    type="file"
-                    accept="application/json,.json"
-                    style={{ display: 'none' }}
-                    onChange={(e) => {
-                      const file = e.target.files && e.target.files[0]
-                      e.target.value = ''
-                      handleImportBackup(file)
-                    }}
-                  />
                 </div>
               </div>
 
@@ -1002,6 +1013,19 @@ export default function App() {
       )}
 
       {backupMsg && <div className="backup-toast">{backupMsg}</div>}
+
+      {/* 「恢复」共用的隐藏文件选择框（侧栏与设置中心都用它触发） */}
+      <input
+        ref={settingsBackupRef}
+        type="file"
+        accept="application/json,.json"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          const file = e.target.files && e.target.files[0]
+          e.target.value = '' // 允许再次选同一个文件
+          handleImportBackup(file)
+        }}
+      />
     </div>
   )
 }

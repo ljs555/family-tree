@@ -84,10 +84,9 @@ const DEFAULT_BEHAVIORS = [
   { type: 'zoom-canvas', trigger: ['pinch'], sensitivity: 0.6 },
 ]
 
-export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLandscape, canEdit, canUndo, onUndo, onExportBackup, onImportBackup, onChangeView }) {
+export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLandscape, onChangeView }) {
   const containerRef = useRef(null)
   const graphRef = useRef(null)
-  const backupInputRef = useRef(null) // 隐藏的文件选择框，供“恢复”按钮触发
   const [err, setErr] = useState(null)
   // 导出/打印的提示文案，2.6 秒后自动消失
   const [toast, setToast] = useState('')
@@ -321,36 +320,8 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
             </div>
           </div>
 
+          {/* 画布右下角：横屏全屏 / 导出图片 / 打印（备份、恢复、撤销已移到左侧导航栏） */}
           <div className="tree-tools">
-            {canEdit && (
-              <>
-                <button className="tree-tool" onClick={onExportBackup} title="把全部族谱导出为 JSON 备份文件">
-                  备份
-                </button>
-                <button className="tree-tool" onClick={() => backupInputRef.current?.click()} title="从 JSON 备份文件恢复">
-                  恢复
-                </button>
-                <button
-                  className="tree-tool"
-                  onClick={onUndo}
-                  disabled={!canUndo}
-                  title="回到上一次修改前的数据（只能退一步）"
-                >
-                  撤销
-                </button>
-                <input
-                  ref={backupInputRef}
-                  type="file"
-                  accept="application/json,.json"
-                  style={{ display: 'none' }}
-                  onChange={(e) => {
-                    const file = e.target.files && e.target.files[0]
-                    e.target.value = '' // 允许再次选同一个文件
-                    onImportBackup?.(file)
-                  }}
-                />
-              </>
-            )}
             <button className="tree-tool" onClick={onToggleLandscape} title="把族谱树旋转成横屏铺满屏幕">
               {landscape ? '退出横屏' : '横屏全屏'}
             </button>
