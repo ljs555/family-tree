@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Graph, register, ExtensionCategory, BaseLayout } from '@antv/g6'
 import { buildGraphData, NODE_W, NODE_H } from './graphData'
 
@@ -91,34 +91,6 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
   const [err, setErr] = useState(null)
   // 导出/打印的提示文案，2.6 秒后自动消失
   const [toast, setToast] = useState('')
-  // 当前缩放百分比（左上角缩放条显示）
-  const [zoomPct, setZoomPct] = useState(100)
-
-  // 把画布真实缩放比例同步到左上角的百分比文字
-  const syncZoom = useCallback(() => {
-    const g = graphRef.current
-    if (g) setZoomPct(Math.round(g.getZoom() * 100))
-  }, [])
-
-  // 左上角放大 / 缩小：以画布中心为缩放中心
-  const zoomBy = (factor) => {
-    const g = graphRef.current
-    const el = containerRef.current
-    if (!g || !el) return
-    const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, g.getZoom() * factor))
-    g.zoomTo(next, false, [el.clientWidth / 2, el.clientHeight / 2]).then(syncZoom)
-  }
-
-  // 左上角「适应屏幕」：重新算包围盒后整棵树缩放居中
-  const fitAll = () => {
-    const g = graphRef.current
-    const el = containerRef.current
-    if (!g || !el) return
-    const { nodes } = buildGraphData(data)
-    fitViewForScreen(g, getContentBBox(nodes), el.clientWidth, el.clientHeight)
-      .then(syncZoom)
-      .catch((e) => console.warn('fitView warn', e))
-  }
 
   useEffect(() => {
     if (!toast) return
@@ -216,9 +188,7 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
         const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, current * Math.exp(-e.deltaY * 0.0015)))
         if (next === current) return
         // 注意：G6 的缩放中心 origin 必须是数组 [x, y]（内部按 [0]/[1] 取值），传对象会得到 NaN
-        const ret = graph.zoomTo(next, false, [e.clientX - rect.left, e.clientY - rect.top])
-        if (ret && ret.then) ret.then(syncZoom)
-        else syncZoom()
+        graph.zoomTo(next, false, [e.clientX - rect.left, e.clientY - rect.top])
       }
       containerRef.current.addEventListener('wheel', handleWheel, { passive: false })
 
@@ -232,9 +202,7 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
           bbox,
           containerRef.current.clientWidth,
           containerRef.current.clientHeight
-        )
-          .then(syncZoom)
-          .catch((e) => console.warn('fitView warn', e))
+        ).catch((e) => console.warn('fitView warn', e))
       }, 30)
 
       handleResize = () => {
@@ -243,9 +211,7 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
           const h = containerRef.current.clientHeight
           graph.setSize(w, h)
           // 尺寸变化后重新适配视图
-          fitViewForScreen(graph, bbox, w, h)
-            .then(syncZoom)
-            .catch((e) => console.warn('fitView warn', e))
+          fitViewForScreen(graph, bbox, w, h).catch((e) => console.warn('fitView warn', e))
         }
       }
       window.addEventListener('resize', handleResize)
@@ -343,26 +309,8 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
       )}
       {!err && (
         <>
-          {/* 画布顶部浮层：左边缩放条、右边视图切换。
-              用同一个 flex 行容器摆放，手机上不会互相压住（放不下时自动换行）。 */}
+          {/* 画布顶部浮层：只保留右上角的树形 / 列表视图切换 */}
           <div className="canvas-topbar">
-            {/* 左：缩放比例 / 缩小 / 放大 / 适应屏幕 */}
-            <div className="canvas-zoom">
-              <span className="zoom-value">{zoomPct}%</span>
-              <button className="zoom-btn" onClick={() => zoomBy(1 / 1.2)} title="缩小">
-                −
-              </button>
-              <button className="zoom-btn" onClick={() => zoomBy(1.2)} title="放大">
-                +
-              </button>
-              <button className="zoom-btn" onClick={fitAll} title="适应屏幕">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" />
-                </svg>
-              </button>
-            </div>
-
-            {/* 右：树形 / 列表视图切换 */}
             <div className="canvas-views">
               <button className="view-btn active" onClick={() => onChangeView?.('tree')}>
                 树形视图
