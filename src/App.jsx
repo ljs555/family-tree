@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect } from 'react'
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import FamilyTree from './FamilyTree'
 import PersonDetail from './PersonDetail'
 import PersonForm from './PersonForm'
@@ -111,6 +111,63 @@ export default function App() {
       saveTree(data)
     }
   }, [data, loading])
+
+  // ===== 备份 / 恢复 =====
+  const backupFileRef = useRef(null)
+  const [backupMsg, setBackupMsg] = useState('')
+  useEffect(() => {
+    if (!backupMsg) return
+    const timer = setTimeout(() => setBackupMsg(''), 3000)
+    return () => clearTimeout(timer)
+  }, [backupMsg])
+
+  // 导出：把全部族谱数据存成一个 JSON 文件
+  const handleExportBackup = () => {
+    const payload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      activeTreeId: data.activeTreeId,
+      trees: data.trees,
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `族谱备份-${new Date().toISOString().slice(0, 10)}.json`
+    link.click()
+    URL.revokeObjectURL(url)
+    setBackupMsg(`已导出 ${data.trees.length} 页族谱`)
+  }
+
+  // 恢复：读 JSON 文件，校验后整体覆盖本地数据
+  const handleImportBackup = (e) => {
+    const file = e.target.files && e.target.files[0]
+    e.target.value = '' // 清空，允许再次选同一个文件
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result))
+        if (!Array.isArray(parsed.trees) || parsed.trees.length === 0) {
+          throw new Error('文件里没有族谱数据')
+        }
+        const valid = parsed.trees.every(
+          (t) => t && Array.isArray(t.persons) && Array.isArray(t.marriages)
+        )
+        if (!valid) throw new Error('族谱数据结构不正确')
+        if (!window.confirm(`将用备份覆盖当前的 ${data.trees.length} 页族谱，确定继续？`)) return
+        const activeTreeId = parsed.trees.some((t) => t.id === parsed.activeTreeId)
+          ? parsed.activeTreeId
+          : parsed.trees[0].id
+        setData({ trees: parsed.trees, activeTreeId })
+        setSelectedId(null)
+        setBackupMsg(`已恢复 ${parsed.trees.length} 页族谱`)
+      } catch (err) {
+        setBackupMsg(`导入失败：${err.message}`)
+      }
+    }
+    reader.readAsText(file)
+  }
 
   // 全屏看谱：进入时尝试整页全屏并锁定横屏（安卓 Chrome 支持，iOS 会失败，
   // 失败也不影响使用，用户把手机横过来即可）
@@ -494,6 +551,23 @@ export default function App() {
               + 新增族谱
             </button>
           )}
+          {canEdit && (
+            <>
+              <button className="btn-logout" onClick={handleExportBackup} title="把全部族谱导出为 JSON 文件">
+                备份
+              </button>
+              <button className="btn-logout" onClick={() => backupFileRef.current?.click()} title="从 JSON 备份文件恢复">
+                恢复
+              </button>
+              <input
+                ref={backupFileRef}
+                type="file"
+                accept="application/json,.json"
+                style={{ display: 'none' }}
+                onChange={handleImportBackup}
+              />
+            </>
+          )}
           <button className="btn-logout" onClick={handleLogout}>
             退出登录
           </button>
@@ -638,6 +712,8 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {backupMsg && <div className="backup-toast">{backupMsg}</div>}
     </div>
   )
 }

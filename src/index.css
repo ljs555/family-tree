@@ -1004,6 +1004,22 @@ body {
   padding: 20px;
   z-index: 200;}
 
+/* 备份/恢复的结果提示 */
+.backup-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 32px;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  font-size: 13px;
+  color: #fff;
+  background: rgba(31, 42, 58, 0.9);
+  border-radius: 8px;
+  z-index: 400;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
 /* 刚打开的一瞬间不接收触摸，避免手机上「幽灵点击」把弹窗立刻关掉 */
 .modal-overlay.no-touch {
   pointer-events: none;
