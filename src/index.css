@@ -1065,31 +1065,16 @@ body {
   }
 }
 
-/* 横屏模式下的人物弹窗：跟着画布一起旋转 90°，手机横握时就是正着的 */
-.modal-overlay.is-landscape {
-  transform: rotate(90deg);
-}
-
-.modal-overlay.is-landscape .person-modal {
-  /* 旋转后可用高度对应屏幕宽度，宽度对应屏幕高度 */
-  max-height: 86vw;
-  width: min(560px, 90vh);
-}
-
-/* ===== 横屏看谱：把画布旋转 90° 铺满屏幕 =====
-   纯 CSS 实现，不依赖 Fullscreen API（iPhone Safari 不支持元素全屏） */
+/* ===== 全屏看谱：画布区域铺满整个屏幕 =====
+   不再用 CSS 旋转（旋转后 G6 的点击命中与手势坐标都会错位），
+   改为「全屏 + 系统方向锁定」，把手机横过来即为横屏效果 */
 .tree-area.landscape-mode {
   position: fixed;
   top: 0;
   left: 0;
-  /* 旋转后宽高互换：用屏幕高度当宽度 */
-  width: 100vh;
-  height: 100vw;
-  width: 100dvh;
-  height: 100dvw;
-  transform-origin: top left;
-  transform: rotate(90deg) translateY(-100%);
-  z-index: 50; /* 低于人物弹窗(200)，横屏时仍能正常弹出 */
+  width: 100vw;
+  height: 100vh;
+  z-index: 50;
   border-radius: 0;
 }
 

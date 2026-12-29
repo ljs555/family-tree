@@ -112,6 +112,26 @@ export default function App() {
     }
   }, [data, loading])
 
+  // 全屏看谱：进入时尝试整页全屏并锁定横屏（安卓 Chrome 支持，iOS 会失败，
+  // 失败也不影响使用，用户把手机横过来即可）
+  const toggleLandscapeMode = useCallback(async () => {
+    const next = !landscape
+    setLandscape(next)
+    try {
+      if (next) {
+        if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.()
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock('landscape')
+        }
+      } else {
+        if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock()
+        if (document.fullscreenElement) await document.exitFullscreen()
+      }
+    } catch (e) {
+      // 浏览器不支持全屏或方向锁定时忽略，布局已经切换完成
+    }
+  }, [landscape])
+
   const handleSelectPerson = useCallback((id) => {
     // 横屏下也可以查看人物信息，只是弹窗里不给编辑/添加按钮（见 PersonDetail 的 canEdit）
     setSelectedId(id)
@@ -552,7 +572,7 @@ export default function App() {
               data={{ rootId: activeTree?.rootId, persons: activePersons, marriages: activeMarriages }}
               onSelectPerson={handleSelectPerson}
               landscape={landscape}
-              onToggleLandscape={() => setLandscape((v) => !v)}
+              onToggleLandscape={toggleLandscapeMode}
             />
           )}
         </div>
