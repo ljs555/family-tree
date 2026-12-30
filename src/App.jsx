@@ -396,10 +396,20 @@ export default function App() {
             <h1>家族族谱</h1>
             <p className="hero-en">FAMILY CHRONICLE</p>
             <p className="hero-slogan">修谱 · 承脉 · 传家</p>
+            {/* 三句修身齐家的古训 */}
             <ul className="hero-points">
-              <li>世代脉络一屏看清，夫妻子女关系一目了然</li>
-              <li>手机横屏全屏查看，外出也能随时翻阅</li>
-              <li>数据只保存在本机浏览器，可导出 JSON 备份</li>
+              <li>
+                <span className="q-text">慎终追远，民德归厚矣</span>
+                <span className="q-from">《论语 · 学而》</span>
+              </li>
+              <li>
+                <span className="q-text">积善之家，必有余庆</span>
+                <span className="q-from">《周易 · 坤卦》</span>
+              </li>
+              <li>
+                <span className="q-text">尊祖故敬宗，敬宗故收族</span>
+                <span className="q-from">《礼记 · 大传》</span>
+              </li>
             </ul>
           </div>
           {/* 竖排题字：祖德流芳 宗功耀世 诗书继世 忠厚传家 */}
