@@ -773,6 +773,17 @@ body {
   background: linear-gradient(158deg, #1d54b4 0%, #3576e2 48%, #66a3f2 100%);
 }
 
+/* 标题、印章、题字统一用楷体/宋体，突出传统味道 */
+.login-hero h1,
+.login-card h2,
+.hero-verse,
+.hero-seal-red,
+.hero-seal,
+.seal-mini,
+.login-sign {
+  font-family: 'KaiTi', 'STKaiti', 'Kaiti SC', 'Songti SC', 'SimSun', serif;
+}
+
 /* 右上角一抹暖阳，打破纯蓝的单调 */
 .login-hero::before {
   content: '';
@@ -828,6 +839,55 @@ body {
   max-width: 420px;
   margin: 0 auto;
   animation: login-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* 内容左上角的祥云纹 */
+.login-hero-inner::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: -40px;
+  width: 118px;
+  height: 59px;
+  background: url('./assets/cloud-motif.svg') no-repeat center / contain;
+  opacity: 0.24;
+  pointer-events: none;
+}
+
+/* 竖排题字（右上）：祖德流芳 宗功耀世 诗书继世 忠厚传家 */
+.hero-verse {
+  position: absolute;
+  top: 50%;
+  right: 46px;
+  z-index: 2;
+  height: 252px;
+  transform: translateY(-58%);
+  writing-mode: vertical-rl;
+  font-size: 15px;
+  letter-spacing: 9px;
+  line-height: 1.95;
+  color: rgba(255, 255, 255, 0.42);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 朱红闲章（左下） */
+.hero-seal-red {
+  position: absolute;
+  left: 48px;
+  bottom: 96px;
+  z-index: 2;
+  padding: 10px 6px;
+  writing-mode: vertical-rl;
+  font-size: 15px;
+  letter-spacing: 5px;
+  color: #fff;
+  background: #b3382c;
+  border-radius: 5px;
+  transform: rotate(-5deg);
+  box-shadow: 0 8px 18px rgba(120, 30, 20, 0.35);
+  opacity: 0.92;
+  user-select: none;
 }
 
 /* 栏底树影：两棵半透明树，跟侧栏同一张素材 */
@@ -952,6 +1012,87 @@ body {
   justify-content: center;
   gap: 14px;
   padding: 56px clamp(28px, 7vw, 88px);
+}
+
+/* 宣纸纤维纹理 */
+.login-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(170, 190, 212, 0.055) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(170, 190, 212, 0.045) 0 1px, transparent 1px 5px);
+  pointer-events: none;
+}
+
+/* 四角云纹 */
+.scroll-frame {
+  position: absolute;
+  inset: 16px;
+  pointer-events: none;
+}
+
+.scroll-frame i {
+  position: absolute;
+  width: 54px;
+  height: 27px;
+  background: url('./assets/cloud-motif.svg') no-repeat center / contain;
+  filter: brightness(0);
+  opacity: 0.09;
+}
+
+.scroll-frame .c1 {
+  left: -8px;
+  top: -8px;
+}
+
+.scroll-frame .c2 {
+  right: -8px;
+  top: -8px;
+  transform: scaleX(-1);
+}
+
+.scroll-frame .c3 {
+  left: -8px;
+  bottom: -8px;
+  transform: scaleY(-1);
+}
+
+.scroll-frame .c4 {
+  right: -8px;
+  bottom: -8px;
+  transform: scale(-1, -1);
+}
+
+/* 标题旁的小朱印 */
+.login-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  letter-spacing: 2px;
+}
+
+.seal-mini {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
+  line-height: 1;
+  color: #b3382c;
+  border: 1.5px solid #b3382c;
+  border-radius: 4px;
+  transform: rotate(-7deg);
+  opacity: 0.9;
+}
+
+/* 落款 */
+.login-sign {
+  margin-top: 2px;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 4px;
+  color: #bda98c;
 }
 
 /* 表单元素统一宽度并居中 */
@@ -1366,8 +1507,20 @@ body {
   }
 
   .hero-points,
-  .hero-seal {
+  .hero-seal,
+  .hero-verse,
+  .hero-seal-red {
     display: none;
+  }
+
+  .login-hero-inner::before {
+    display: none;
+  }
+
+  /* 手机上云纹角饰缩小，避免压字 */
+  .scroll-frame i {
+    width: 40px;
+    height: 20px;
   }
 
   .login-hero-mountains {
