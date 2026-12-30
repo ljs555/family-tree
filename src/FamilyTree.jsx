@@ -104,6 +104,7 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
     let handleResize
     let handleWheel
     let resizeObserver
+    let revealTimer
 
     try {
       const { nodes, edges } = buildGraphData(data)
@@ -191,18 +192,24 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
       }
       containerRef.current.addEventListener('wheel', handleWheel, { passive: false })
 
-      graph.render()
-      graphRef.current = graph
+      // 先隐藏画布，等"自适应缩放 + 居中"算完再淡入。
+      // 否则会先以 100% 缩放画出半棵树，再瞬间跳到适配视图 —— 视觉上就是"闪一下"。
+      const container = containerRef.current
+      container.style.opacity = '0'
 
-      // 手动坐标渲染后，适配视图（整棵树缩放至完整可见并居中）
-      setTimeout(() => {
-        fitViewForScreen(
-          graph,
-          bbox,
-          containerRef.current.clientWidth,
-          containerRef.current.clientHeight
-        ).catch((e) => console.warn('fitView warn', e))
-      }, 30)
+      const reveal = () => {
+        if (containerRef.current) containerRef.current.style.opacity = '1'
+      }
+      graph.render().then(async () => {
+        graphRef.current = graph
+        await fitViewForScreen(graph, bbox, container.clientWidth, container.clientHeight)
+        reveal()
+      }).catch((e) => {
+        console.warn('render/fitView warn', e)
+        reveal()
+      })
+      // 兜底：万一渲染回调异常，400ms 后也一定显示出来，避免画布一直透明
+      revealTimer = setTimeout(reveal, 400)
 
       handleResize = () => {
         if (containerRef.current) {
@@ -228,6 +235,7 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
     }
 
     return () => {
+      if (revealTimer) clearTimeout(revealTimer)
       if (resizeObserver) resizeObserver.disconnect()
       if (handleResize) window.removeEventListener('resize', handleResize)
       if (handleWheel && containerRef.current) {
@@ -301,7 +309,11 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
   }
 
   return (
-    <div ref={containerRef} className="tree-canvas" style={{ width: '100%', height: '100%', position: 'relative' }}>
+    <div
+      ref={containerRef}
+      className="tree-canvas"
+      style={{ width: '100%', height: '100%', position: 'relative', transition: 'opacity 0.18s ease' }}
+    >
       {err && (
         <div style={{ position: 'absolute', top: 0, left: 0, background: '#fee', color: '#c00', padding: 12, fontSize: 12, whiteSpace: 'pre-wrap' }}>
           {err}

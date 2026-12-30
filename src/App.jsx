@@ -936,20 +936,36 @@ export default function App() {
                     </button>
                   )}
                 </div>
-              ) : nav === 'members' ? (
-                <MemberList
-                  persons={activePersons}
-                  onSelect={handleSelectPerson}
-                  onChangeView={(v) => setNav(v === 'list' ? 'members' : 'overview')}
-                />
               ) : (
-                <FamilyTree
-                  data={graphData}
-                  onSelectPerson={handleSelectPerson}
-                  landscape={landscape}
-                  onToggleLandscape={toggleLandscapeMode}
-                  onChangeView={(v) => setNav(v === 'list' ? 'members' : 'overview')}
-                />
+                <>
+                  {/*
+                    画布常驻挂载：切到「列表视图」时只把它隐藏，而不是卸载。
+                    否则每次切回来都要重新 new Graph + 重新自适应缩放，视觉上会闪一下。
+                  */}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      visibility: nav === 'members' ? 'hidden' : 'visible',
+                      pointerEvents: nav === 'members' ? 'none' : 'auto',
+                    }}
+                  >
+                    <FamilyTree
+                      data={graphData}
+                      onSelectPerson={handleSelectPerson}
+                      landscape={landscape}
+                      onToggleLandscape={toggleLandscapeMode}
+                      onChangeView={(v) => setNav(v === 'list' ? 'members' : 'overview')}
+                    />
+                  </div>
+                  {nav === 'members' && (
+                    <MemberList
+                      persons={activePersons}
+                      onSelect={handleSelectPerson}
+                      onChangeView={(v) => setNav(v === 'list' ? 'members' : 'overview')}
+                    />
+                  )}
+                </>
               )}
             </div>
           )}
