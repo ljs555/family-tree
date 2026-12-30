@@ -87,6 +87,8 @@ const DEFAULT_BEHAVIORS = [
 export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLandscape, onChangeView }) {
   const containerRef = useRef(null)
   const graphRef = useRef(null)
+  // 记录画布当前渲染的是哪一份数据，用于区分"首次创建"和"数据变化"
+  const dataRef = useRef(null)
   const [err, setErr] = useState(null)
   // 导出/打印的提示文案，2.6 秒后自动消失
   const [toast, setToast] = useState('')
@@ -105,6 +107,8 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
     let handleWheel
     let resizeObserver
     let revealTimer
+
+    dataRef.current = data // 首次创建用的就是这份数据
 
     try {
       const { nodes, edges } = buildGraphData(data)
@@ -244,8 +248,31 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
       if (graph) graph.destroy()
       graphRef.current = null
     }
-    // 依赖具体数据而不是外层对象：只要 persons / marriages 没变，就不重建画布
-  }, [data?.rootId, data?.persons, data?.marriages, onSelectPerson])
+    // 只在挂载时创建一次画布；数据变化由下面的增量更新 effect 处理，
+    // 避免"新增子女/配偶后整棵树被销毁重建"造成的闪屏
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // 数据变化（新增子女、添加配偶、编辑、删除…）时在原画布上更新数据并重新适配视图
+  useEffect(() => {
+    const graph = graphRef.current
+    const el = containerRef.current
+    if (!graph || !el) return
+    if (dataRef.current === data) return // 与画布当前数据一致，无需处理
+    dataRef.current = data
+    try {
+      const { nodes, edges } = buildGraphData(data)
+      const bbox = getContentBBox(nodes)
+      graph.setData({ nodes, edges })
+      graph.render().then(() => {
+        if (graphRef.current !== graph || !containerRef.current) return
+        fitViewForScreen(graph, bbox, containerRef.current.clientWidth, containerRef.current.clientHeight)
+          .catch((e) => console.warn('fitView warn', e))
+      }).catch((e) => console.warn('re-render warn', e))
+    } catch (e) {
+      console.warn('FamilyTree update warn', e)
+    }
+  }, [data])
 
   // 把当前画布内容合成到纸张底色上（画布本身是透明的，直接导出会是黑/透明底）
   const buildPaperImage = async () => {
