@@ -36,7 +36,13 @@ as $$
   where token = p_token
 $$;
 
-grant execute on function public.get_shared_tree(text) to anon, authenticated;`
+grant execute on function public.get_shared_tree(text) to anon, authenticated;
+
+-- 表级权限：建表的人（postgres）与你登录后的身份（authenticated）不是同一个角色，
+-- 不给下面这几句授权，发布时就会报 403 / permission denied
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.family_share to authenticated;
+grant select, insert, update, delete on public.family_share to service_role;`
 
 // 生成分享 token：16 位随机串，足够难猜
 export function genShareToken() {
@@ -102,6 +108,9 @@ export async function publishShare(cfg, token, payload) {
   })
   if (!res.ok) {
     const text = await res.text().catch(() => '')
+    if (res.status === 403 || /42501|permission denied/i.test(text)) {
+      throw new Error('缺少表权限：请在 Supabase SQL Editor 执行面板里那段 SQL 的 grant 语句（grant ... to authenticated）后重试')
+    }
     throw new Error(`发布失败（HTTP ${res.status}）${text ? '：' + text.slice(0, 120) : ''}`)
   }
 }
@@ -112,7 +121,13 @@ export async function revokeShare(cfg, token) {
     method: 'DELETE',
     headers: restHeaders(cfg),
   })
-  if (!res.ok) throw new Error(`撤销失败（HTTP ${res.status}）`)
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    if (res.status === 403 || /42501|permission denied/i.test(text)) {
+      throw new Error('缺少表权限：请执行面板 SQL 里的 grant 语句后重试')
+    }
+    throw new Error(`撤销失败（HTTP ${res.status}）`)
+  }
 }
 
 // 匿名读取分享（只带 anon key，不带登录令牌）
