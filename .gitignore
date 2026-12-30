@@ -3,3 +3,9 @@ dist
 .npm-cache
 .DS_Store
 *.log
+
+# 真实族谱数据永不进仓库：网页里「备份」导出的 JSON 若放在项目目录，会被这些规则拦住
+族谱备份-*.json
+*备份*.json
+*.family.json
+family-data*.json
