@@ -2644,3 +2644,115 @@ body {
     align-items: flex-start;
   }
 }
+
+/* ===== 只读分享页 ===== */
+.share-app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: #f2f6fc;
+}
+
+.share-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background: linear-gradient(135deg, #1d54b4, #3576e2 60%, #66a3f2);
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(23, 62, 130, 0.25);
+  z-index: 20;
+}
+
+.share-brand {
+  font-family: 'KaiTi', 'STKaiti', serif;
+  font-size: 16px;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.share-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.share-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.share-home {
+  font-size: 12.5px;
+  color: #fff;
+  text-decoration: none;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.share-home:hover { background: rgba(255, 255, 255, 0.28); }
+
+.share-canvas {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  padding: 10px;
+}
+
+.share-canvas.landscape-mode {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 50;
+  padding: 0;
+  background: #f2f6fc;
+}
+
+.share-state {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  color: #44608a;
+  text-align: center;
+  padding: 20px;
+}
+
+.share-hint { font-size: 12.5px; color: #7b8ea8; }
+
+/* 设置中心里的分享面板 */
+.share-link-row { display: flex; gap: 8px; margin-top: 10px; }
+
+.share-link-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: #1f3556;
+  background: #f7fafe;
+  border: 1px solid #d5e2f3;
+  border-radius: 8px;
+}
+
+.share-guide { margin-top: 10px; font-size: 12.5px; color: #5b7391; }
+.share-guide summary { cursor: pointer; color: #2f74e6; }
+
+@media (max-width: 560px) {
+  .share-brand { font-size: 13.5px; letter-spacing: 1px; }
+  .share-home { font-size: 11.5px; padding: 3px 8px; }
+  .share-canvas { padding: 6px; }
+}

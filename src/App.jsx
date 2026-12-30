@@ -7,6 +7,15 @@ import MemberList from './MemberList'
 import { sampleData } from './sampleData'
 import { loadTree, saveTree, loadPrev } from './cloud'
 import { encryptBackup, decryptBackup, isEncryptedBackup } from './backupCrypto'
+import {
+  genShareToken,
+  buildShareLink,
+  desensitizeTree,
+  publishShare,
+  revokeShare,
+  fetchShared,
+  SHARE_SETUP_SQL,
+} from './share'
 import SyncPanel from './SyncPanel'
 import {
   loadSyncConfig,
@@ -23,6 +32,18 @@ import {
 
 // 生成短 id
 const genId = () => 'p' + Math.random().toString(36).slice(2, 8)
+
+// 只读分享：URL 带上 ?share=token&u=项目地址&k=anon key 时进入"只看不改"的分享页
+const SHARE_PARAMS = (() => {
+  try {
+    const q = new URLSearchParams(window.location.search)
+    const token = q.get('share')
+    if (!token) return null
+    return { token, url: q.get('u') || '', key: q.get('k') || '' }
+  } catch (e) {
+    return null
+  }
+})()
 
 // 把某个子女挂到父母所在的婚姻下（找不到匹配的婚姻则新建一条）
 // 新增人物、编辑人物时共用，保证树上的父子连线与表单里选的父亲/母亲一致
@@ -183,6 +204,21 @@ export default function App() {
   // 撤销：skipPrevRef 标记“这次保存不要覆盖快照”；canUndo 控制按钮是否可点
   const skipPrevRef = useRef(false)
   const [canUndo, setCanUndo] = useState(false)
+
+  // ===== 只读分享 =====
+  // shared：分享页的数据（不需要登录）；shareToken：管理员本机记住的分享 token
+  const [shared, setShared] = useState(SHARE_PARAMS ? { loading: true } : null)
+  const [shareSelectedId, setShareSelectedId] = useState(null)
+  const [shareLandscape, setShareLandscape] = useState(false)
+  const [shareToken, setShareToken] = useState(() => {
+    try {
+      return localStorage.getItem('family.share.token') || ''
+    } catch (e) {
+      return ''
+    }
+  })
+  const [shareBusy, setShareBusy] = useState(false)
+  const [shareMsg, setShareMsg] = useState('')
   useEffect(() => {
     let cancelled = false
     ;(async () => {
@@ -206,6 +242,23 @@ export default function App() {
       if (!cancelled) {
         setData(model)
         setLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // 分享查看模式：不带账号也能看，按 token 拉取脱敏快照
+  useEffect(() => {
+    if (!SHARE_PARAMS) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const payload = await fetchShared(SHARE_PARAMS.url, SHARE_PARAMS.key, SHARE_PARAMS.token)
+        if (!cancelled) setShared({ loading: false, title: payload.title || '族谱', data: payload.data })
+      } catch (e) {
+        if (!cancelled) setShared({ loading: false, error: e.message })
       }
     })()
     return () => {
@@ -311,6 +364,61 @@ export default function App() {
       setSyncMsg(`拉取失败：${e.message}`)
     } finally {
       setSyncBusy(false)
+    }
+  }
+
+  // ===== 只读分享：发布快照 / 撤销 / 复制链接 =====
+  const handlePublishShare = async () => {
+    if (blockReadonly()) return
+    const cfg = loadSyncConfig()
+    if (!cfg?.accessToken || !cfg.url || !cfg.anonKey) {
+      setShareMsg('请先在上方开启「跨设备同步」')
+      return
+    }
+    if (!activeTree) return
+    setShareBusy(true)
+    setShareMsg('正在发布分享快照…')
+    try {
+      const token = shareToken || genShareToken()
+      const payload = { title: activeTree.title, ...desensitizeTree(activeTree) }
+      await publishShare(cfg, token, payload)
+      try {
+        localStorage.setItem('family.share.token', token)
+      } catch (e) {}
+      setShareToken(token)
+      setShareMsg(`分享已发布（${payload.persons.length} 人，已隐去事迹与出生）`)
+    } catch (e) {
+      setShareMsg(`分享失败：${e.message}`)
+    } finally {
+      setShareBusy(false)
+    }
+  }
+
+  const handleRevokeShare = async () => {
+    if (blockReadonly()) return
+    const cfg = loadSyncConfig()
+    if (!cfg?.url || !shareToken) return
+    setShareBusy(true)
+    try {
+      await revokeShare(cfg, shareToken)
+      try {
+        localStorage.removeItem('family.share.token')
+      } catch (e) {}
+      setShareToken('')
+      setShareMsg('分享已撤销，旧链接立即失效')
+    } catch (e) {
+      setShareMsg(`撤销失败：${e.message}`)
+    } finally {
+      setShareBusy(false)
+    }
+  }
+
+  const handleCopyShare = async () => {
+    try {
+      await navigator.clipboard.writeText(shareLink)
+      setShareMsg('链接已复制，发给家人即可')
+    } catch (e) {
+      setShareMsg('复制失败，请手动选中链接复制')
     }
   }
 
@@ -502,6 +610,25 @@ export default function App() {
     return getRole(currentAccount)
   }, [currentAccount])
 
+  // 分享页用的画布数据（useMemo 保证引用稳定，避免画布反复重建）
+  const shareGraphData = useMemo(
+    () => ({
+      rootId: shared?.data?.rootId || null,
+      persons: shared?.data?.persons || [],
+      marriages: shared?.data?.marriages || [],
+    }),
+    [shared]
+  )
+  const sharePerson = useMemo(() => {
+    const list = shared?.data?.persons || []
+    return shareSelectedId ? list.find((p) => p.id === shareSelectedId) || null : null
+  }, [shared, shareSelectedId])
+  // 管理员这边的分享链接（需要已开启同步才有项目地址与 anon key）
+  const shareLink = useMemo(
+    () => (syncCfg && shareToken ? buildShareLink(shareToken, syncCfg.url, syncCfg.anonKey) : ''),
+    [syncCfg, shareToken]
+  )
+
   const canEdit = role === 'admin'
 
   // 只读账号守卫：所有会改动数据的操作先过这道检查，返回 true 表示已拦下
@@ -555,6 +682,54 @@ export default function App() {
   }
 
   // 数据尚未加载 -> 加载提示（沿用登录页的新版式，只把表单换成提示）
+  // ===== 只读分享查看页：家人打开 ?share=… 链接时走这里，不需要登录 =====
+  if (SHARE_PARAMS && shared) {
+    return (
+      <div className="share-app">
+        <div className="share-bar">
+          <div className="share-brand">📜 {shared.title || '族谱'} · 只读分享</div>
+          <div className="share-bar-actions">
+            <span className="share-badge">只读</span>
+            <a className="share-home" href={window.location.pathname}>
+              进入完整版
+            </a>
+          </div>
+        </div>
+        <div className={'share-canvas' + (shareLandscape ? ' landscape-mode' : '')}>
+          {shared.loading ? (
+            <div className="share-state">正在读取分享的族谱…</div>
+          ) : shared.error ? (
+            <div className="share-state">
+              <p>无法打开这个分享：{shared.error}</p>
+              <p className="share-hint">链接可能已被撤销，请向分享者索要新链接。</p>
+            </div>
+          ) : (
+            <>
+              <FamilyTree
+                data={shareGraphData}
+                onSelectPerson={(id) => setShareSelectedId(id)}
+                landscape={shareLandscape}
+                onToggleLandscape={() => setShareLandscape((v) => !v)}
+                noViewSwitch
+              />
+              {sharePerson && (
+                <PersonDetail
+                  person={sharePerson}
+                  persons={shareGraphData.persons}
+                  marriages={shareGraphData.marriages}
+                  canEdit={false}
+                  landscape={shareLandscape}
+                  readonlyText="这是只读分享链接，只能查看不能编辑"
+                  onClose={() => setShareSelectedId(null)}
+                />
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    )
+  }
+
   if (loading || !data) {
     return (
       <div className="login-page">
@@ -1279,6 +1454,53 @@ export default function App() {
                 </div>
               )}
 
+              {canEdit && (
+                <div className="panel-section">
+                  <h3>只读分享</h3>
+                  {!syncCfg ? (
+                    <p>
+                      分享链接需要先在上方开启「跨设备同步」（用你已有的 Supabase 项目即可）。
+                      开启后可以把当前这一页族谱发布成只读快照，家人打开链接就能看，不需要账号。
+                    </p>
+                  ) : (
+                    <>
+                      <p>
+                        把当前这一页族谱发布成只读快照：拿到链接的人都能查看但无法编辑；
+                        快照会隐去「事迹」与「出生」，只保留姓名、性别、世代、字辈、卒年与亲属关系。
+                      </p>
+                      <div className="panel-actions">
+                        <button className="btn-primary" disabled={shareBusy} onClick={handlePublishShare}>
+                          {shareToken ? '更新分享快照' : '生成分享链接'}
+                        </button>
+                        {shareToken && (
+                          <button className="btn-ghost" disabled={shareBusy} onClick={handleRevokeShare}>
+                            撤销分享
+                          </button>
+                        )}
+                      </div>
+                      {shareToken && (
+                        <div className="share-link-row">
+                          <input
+                            className="share-link-input"
+                            readOnly
+                            value={shareLink}
+                            onFocus={(e) => e.target.select()}
+                          />
+                          <button className="btn-ghost" onClick={handleCopyShare}>
+                            复制
+                          </button>
+                        </div>
+                      )}
+                      {shareMsg && <p className="sync-status">{shareMsg}</p>}
+                      <details className="share-guide">
+                        <summary>第一次使用？点开执行这段 SQL</summary>
+                        <pre className="sync-sql">{SHARE_SETUP_SQL}</pre>
+                      </details>
+                    </>
+                  )}
+                </div>
+              )}
+
               <div className="panel-section">
                 <h3>当前账号</h3>
                 <p>
@@ -1306,6 +1528,7 @@ export default function App() {
                 <li>备份文件设了密码就一定要记住：没有密码无法恢复，也无人能从文件里还原出族谱。</li>
                 <li>编辑人物时留空父母会解除亲子关系，保存后请检查连线是否正确。</li>
                 <li>只读账号（lushi）只能查看，不能编辑、添加或删除。</li>
+                <li>设置中心 → 只读分享：生成链接发给家人，无需账号即可查看（隐去事迹与出生），可随时撤销。</li>
               </ul>
             </section>
           )}

@@ -84,7 +84,7 @@ const DEFAULT_BEHAVIORS = [
   { type: 'zoom-canvas', trigger: ['pinch'], sensitivity: 0.6 },
 ]
 
-export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLandscape, onChangeView }) {
+export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLandscape, onChangeView, noViewSwitch }) {
   const containerRef = useRef(null)
   const graphRef = useRef(null)
   // 记录画布当前渲染的是哪一份数据，用于区分"首次创建"和"数据变化"
@@ -348,8 +348,8 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
       )}
       {!err && (
         <>
-          {/* 画布顶部浮层：只保留右上角的树形 / 列表视图切换 */}
-          <div className="canvas-topbar">
+          {/* 画布顶部浮层：只保留右上角的树形 / 列表视图切换（只读分享页不需要） */}
+          {!noViewSwitch && <div className="canvas-topbar">
             <div className="canvas-views">
               <button className="view-btn active" onClick={() => onChangeView?.('tree')}>
                 树形视图
@@ -358,7 +358,7 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
                 列表视图
               </button>
             </div>
-          </div>
+          </div>}
 
           {/* 画布右下角：横屏全屏 / 导出图片 / 打印（备份、恢复、撤销已移到左侧导航栏） */}
           <div className="tree-tools">
