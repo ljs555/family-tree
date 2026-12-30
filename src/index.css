@@ -2212,6 +2212,24 @@ body {
   gap: 18px;
 }
 
+/* 列表视图容器：让切换器贴顶吸住，滚动列表时也不会跑掉 */
+.member-wrap {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.member-topbar {
+  position: sticky;
+  top: 0;
+  left: auto;
+  right: auto;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+  padding: 2px 0;
+  z-index: 6;
+}
+
 .member-group-title {
   display: flex;
   align-items: center;

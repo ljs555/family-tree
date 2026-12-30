@@ -937,7 +937,11 @@ export default function App() {
                   )}
                 </div>
               ) : nav === 'members' ? (
-                <MemberList persons={activePersons} onSelect={handleSelectPerson} />
+                <MemberList
+                  persons={activePersons}
+                  onSelect={handleSelectPerson}
+                  onChangeView={(v) => setNav(v === 'list' ? 'members' : 'overview')}
+                />
               ) : (
                 <FamilyTree
                   data={graphData}

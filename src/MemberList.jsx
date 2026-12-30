@@ -1,13 +1,26 @@
 // 列表视图：按世代分组展示全部成员，点击任一卡片等于点击树上的节点
 // 用于「树形视图 / 列表视图」切换，人多的族谱用列表找人更快
-export default function MemberList({ persons = [], onSelect }) {
+export default function MemberList({ persons = [], onSelect, onChangeView }) {
   if (!persons.length) return null
 
   // 按世代分组（第 1 世在最上面）
   const generations = [...new Set(persons.map((p) => p.generation || 1))].sort((a, b) => a - b)
 
   return (
-    <div className="member-list">
+    <div className="member-wrap">
+      {/* 与树形视图同一个切换器，方便在两种视图之间来回跳 */}
+      <div className="canvas-topbar member-topbar">
+        <div className="canvas-views">
+          <button className="view-btn" onClick={() => onChangeView?.('tree')}>
+            树形视图
+          </button>
+          <button className="view-btn active" onClick={() => onChangeView?.('list')}>
+            列表视图
+          </button>
+        </div>
+      </div>
+
+      <div className="member-list">
       {generations.map((gen) => {
         const list = persons.filter((p) => (p.generation || 1) === gen)
         return (
@@ -37,6 +50,7 @@ export default function MemberList({ persons = [], onSelect }) {
           </section>
         )
       })}
+      </div>
     </div>
   )
 }
