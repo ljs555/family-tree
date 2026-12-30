@@ -236,7 +236,8 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
       if (graph) graph.destroy()
       graphRef.current = null
     }
-  }, [data, onSelectPerson])
+    // 依赖具体数据而不是外层对象：只要 persons / marriages 没变，就不重建画布
+  }, [data?.rootId, data?.persons, data?.marriages, onSelectPerson])
 
   // 把当前画布内容合成到纸张底色上（画布本身是透明的，直接导出会是黑/透明底）
   const buildPaperImage = async () => {

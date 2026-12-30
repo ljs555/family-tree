@@ -287,6 +287,18 @@ export default function App() {
   const activePersons = activeTree?.persons || []
   const activeMarriages = activeTree?.marriages || []
 
+  // 传给画布的数据对象必须用 useMemo 缓存：
+  // 否则每次 App re-render（例如点开人物弹窗、改选中状态）都会生成新对象，
+  // 画布组件里依赖 data 的 effect 就会重跑 —— 整棵树被销毁重建，出现"闪一下"。
+  const graphData = useMemo(
+    () => ({
+      rootId: activeTree?.rootId || null,
+      persons: activeTree?.persons || [],
+      marriages: activeTree?.marriages || [],
+    }),
+    [activeTree]
+  )
+
   // 注意：所有 Hooks 必须在条件 return 之前调用
   const personById = useMemo(() => {
     const m = {}
@@ -928,7 +940,7 @@ export default function App() {
                 <MemberList persons={activePersons} onSelect={handleSelectPerson} />
               ) : (
                 <FamilyTree
-                  data={{ rootId: activeTree?.rootId, persons: activePersons, marriages: activeMarriages }}
+                  data={graphData}
                   onSelectPerson={handleSelectPerson}
                   landscape={landscape}
                   onToggleLandscape={toggleLandscapeMode}
