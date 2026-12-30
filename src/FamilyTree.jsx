@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Graph, register, ExtensionCategory, BaseLayout } from '@antv/g6'
 import { buildGraphData, NODE_W, NODE_H } from './graphData'
+import { printBook } from './printBook'
 
 // 缩放范围：与 graph 的 zoomRange 保持一致，滚轮缩放时也用它做上下限
 const ZOOM_MIN = 0.25
@@ -84,7 +85,7 @@ const DEFAULT_BEHAVIORS = [
   { type: 'zoom-canvas', trigger: ['pinch'], sensitivity: 0.6 },
 ]
 
-export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLandscape, onChangeView, noViewSwitch }) {
+export default function FamilyTree({ data, title = '族谱', onSelectPerson, landscape, onToggleLandscape, onChangeView, noViewSwitch }) {
   const containerRef = useRef(null)
   const graphRef = useRef(null)
   // 记录画布当前渲染的是哪一份数据，用于区分"首次创建"和"数据变化"
@@ -310,26 +311,15 @@ export default function FamilyTree({ data, onSelectPerson, landscape, onToggleLa
     }
   }
 
-  // 打印：新窗口里按 A4 横向排版，自动唤起打印预览
-  const handlePrint = async () => {
+  // 打印：按「世」分页的谱书版式（A4 纵向，每世一张表），不再是整张图缩放
+  const handlePrint = () => {
     try {
-      const canvas = await buildPaperImage()
-      const win = window.open('', '_blank')
-      if (!win) {
-        setToast('浏览器拦截了打印窗口，请允许弹窗后重试')
-        return
-      }
-      win.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8" />
-<title>家族族谱</title>
-<style>
-  @page { size: A4 landscape; margin: 10mm; }
-  html, body { margin: 0; padding: 0; }
-  img { width: 100%; height: auto; display: block; }
-</style></head><body><img src="${canvas.toDataURL('image/png')}" /></body></html>`)
-      win.document.close()
-      win.focus()
-      setTimeout(() => win.print(), 300)
-      setToast('已打开打印预览')
+      printBook({
+        title,
+        persons: data?.persons || [],
+        marriages: data?.marriages || [],
+      })
+      setToast('已生成谱书版式（按世分页），正在打开打印预览')
     } catch (e) {
       setToast(`打印失败：${e?.message || e}`)
     }

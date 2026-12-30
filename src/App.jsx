@@ -707,6 +707,7 @@ export default function App() {
             <>
               <FamilyTree
                 data={shareGraphData}
+                title={shared?.title || '族谱'}
                 onSelectPerson={(id) => setShareSelectedId(id)}
                 landscape={shareLandscape}
                 onToggleLandscape={() => setShareLandscape((v) => !v)}
@@ -1323,6 +1324,7 @@ export default function App() {
                   >
                     <FamilyTree
                       data={graphData}
+                      title={activeTree?.title || '族谱'}
                       onSelectPerson={handleSelectPerson}
                       landscape={landscape}
                       onToggleLandscape={toggleLandscapeMode}
@@ -1525,6 +1527,7 @@ export default function App() {
                 <li>按住空白处拖动可平移，滚轮或双指捏合可缩放。</li>
                 <li>画布左上角可调整缩放比例，右上角可切换树形 / 列表视图。</li>
                 <li>左侧栏：备份（可设密码加密）、恢复、撤销；画布右下角：横屏全屏、导出图片、打印。</li>
+                <li>「打印」输出的是按世分页的谱书版式（A4 纵向：封面 + 每世一张表 + 事迹），人多也不会糊。</li>
                 <li>备份文件设了密码就一定要记住：没有密码无法恢复，也无人能从文件里还原出族谱。</li>
                 <li>编辑人物时留空父母会解除亲子关系，保存后请检查连线是否正确。</li>
                 <li>只读账号（lushi）只能查看，不能编辑、添加或删除。</li>
