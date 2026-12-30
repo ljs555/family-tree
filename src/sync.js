@@ -1,0 +1,177 @@
+// 跨设备同步：Supabase（Postgres + 账号登录）
+// 使用方式：
+//   1. 在 Supabase 建一个项目，按设置中心里的 SQL 建好 family_tree 表与行级权限；
+//   2. 电脑端填「项目 URL / anon key / 邮箱 / 密码」，点「登录并开启同步」；
+//   3. 手机端填同样的四样内容（或同账号再登录一次），即可看到同一份族谱。
+// 安全：数据行按 auth.uid() 隔离，只有本账号能读写，别人拿到 URL 也读不到内容。
+// 冲突策略：按 updatedAt 取最新（后写的覆盖先写的）。
+
+const CFG_KEY = 'family.sync'          // { url, anonKey, email, accessToken, refreshToken, expiresAt, userId }
+const AT_KEY = 'family.trees.at'       // 本地数据最后修改时间
+const TABLE = 'family_tree'
+
+export function loadSyncConfig() {
+  try {
+    const raw = localStorage.getItem(CFG_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch (e) {
+    return null
+  }
+}
+
+export function saveSyncConfig(cfg) {
+  try {
+    localStorage.setItem(CFG_KEY, JSON.stringify(cfg))
+  } catch (e) {}
+}
+
+export function clearSyncConfig() {
+  try {
+    localStorage.removeItem(CFG_KEY)
+  } catch (e) {}
+}
+
+export function getLocalUpdatedAt() {
+  const v = Number(localStorage.getItem(AT_KEY))
+  return Number.isFinite(v) ? v : 0
+}
+
+export function setLocalUpdatedAt(ts) {
+  try {
+    localStorage.setItem(AT_KEY, String(ts))
+  } catch (e) {}
+}
+
+// 把多页族谱模型打包成云端存储的结构
+export function packModel(model, updatedAt) {
+  return {
+    version: 1,
+    updatedAt: updatedAt || Date.now(),
+    activeTreeId: model.activeTreeId,
+    trees: model.trees,
+  }
+}
+
+// 解析云端数据，返回 { model, updatedAt }；结构不对返回 null
+export function unpackModel(payload) {
+  if (!payload || !Array.isArray(payload.trees)) return null
+  const trees = payload.trees
+  const activeTreeId = trees.some((t) => t.id === payload.activeTreeId)
+    ? payload.activeTreeId
+    : trees[0]?.id || null
+  return {
+    model: { trees, activeTreeId },
+    updatedAt: Number(payload.updatedAt) || 0,
+  }
+}
+
+// 登录 / 注册（Supabase Auth 的 REST 接口，不需要引入 SDK）
+// mode: 'signin' 登录，'signup' 注册
+export async function signIn({ url, anonKey, email, password, mode = 'signin' }) {
+  const base = String(url || '').replace(/\/+$/, '')
+  if (!/^https?:\/\//.test(base)) throw new Error('项目 URL 格式不对，应形如 https://xxxx.supabase.co')
+  const endpoint =
+    mode === 'signup'
+      ? `${base}/auth/v1/signup`
+      : `${base}/auth/v1/token?grant_type=password`
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { apikey: anonKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(body.error_description || body.msg || body.message || `登录失败（HTTP ${res.status}）`)
+  }
+  // 注册后若项目要求邮箱确认，这里拿不到 access_token
+  if (!body.access_token) {
+    throw new Error('注册成功，请到邮箱点击确认链接，然后回来点「登录同步」')
+  }
+  return {
+    url: base,
+    anonKey,
+    email,
+    accessToken: body.access_token,
+    refreshToken: body.refresh_token,
+    expiresAt: Date.now() + (body.expires_in || 3600) * 1000,
+    userId: body.user?.id || null,
+  }
+}
+
+// 令牌快过期时自动刷新，返回可用的配置
+export async function ensureToken(cfg) {
+  if (!cfg?.accessToken) throw new Error('尚未登录同步账号')
+  if (Date.now() < (cfg.expiresAt || 0) - 60000) return cfg
+  const res = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, {
+    method: 'POST',
+    headers: { apikey: cfg.anonKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh_token: cfg.refreshToken }),
+  })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok || !body.access_token) {
+    throw new Error('同步登录已过期，请到设置中心重新登录')
+  }
+  const next = {
+    ...cfg,
+    accessToken: body.access_token,
+    refreshToken: body.refresh_token || cfg.refreshToken,
+    expiresAt: Date.now() + (body.expires_in || 3600) * 1000,
+  }
+  saveSyncConfig(next)
+  return next
+}
+
+function headers(cfg) {
+  return {
+    apikey: cfg.anonKey,
+    Authorization: `Bearer ${cfg.accessToken}`,
+    'Content-Type': 'application/json',
+  }
+}
+
+// 上传：按 user_id 覆盖写一行（upsert）
+export async function pushRemote(cfg, payload) {
+  const c = await ensureToken(cfg)
+  const res = await fetch(`${c.url}/rest/v1/${TABLE}`, {
+    method: 'POST',
+    headers: { ...headers(c), Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify([
+      { user_id: c.userId, data: payload, updated_at: new Date(payload.updatedAt).toISOString() },
+    ]),
+  })
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    throw new Error(`上传失败（HTTP ${res.status}）${text ? '：' + text.slice(0, 80) : ''}`)
+  }
+}
+
+// 读取：只可能拿到自己那一行（由行级权限保证）
+export async function pullRemote(cfg) {
+  const c = await ensureToken(cfg)
+  const res = await fetch(`${c.url}/rest/v1/${TABLE}?select=data,updated_at&limit=1`, {
+    headers: headers(c),
+    cache: 'no-store',
+  })
+  if (!res.ok) throw new Error(`读取云端失败（HTTP ${res.status}）`)
+  const rows = await res.json()
+  if (!Array.isArray(rows) || !rows.length) return null
+  return rows[0].data
+}
+
+// 给设置中心展示的建表 SQL
+export const SETUP_SQL = `create table if not exists public.family_tree (
+  user_id uuid primary key default auth.uid(),
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.family_tree enable row level security;
+
+create policy "own row select" on public.family_tree
+  for select using (auth.uid() = user_id);
+
+create policy "own row insert" on public.family_tree
+  for insert with check (auth.uid() = user_id);
+
+create policy "own row update" on public.family_tree
+  for update using (auth.uid() = user_id);`

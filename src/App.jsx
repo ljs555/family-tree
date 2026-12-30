@@ -6,6 +6,19 @@ import ParticleIntro from './ParticleIntro'
 import MemberList from './MemberList'
 import { sampleData } from './sampleData'
 import { loadTree, saveTree, loadPrev } from './cloud'
+import SyncPanel from './SyncPanel'
+import {
+  loadSyncConfig,
+  saveSyncConfig,
+  clearSyncConfig,
+  getLocalUpdatedAt,
+  setLocalUpdatedAt,
+  packModel,
+  unpackModel,
+  signIn,
+  pushRemote,
+  pullRemote,
+} from './sync'
 
 // 生成短 id
 const genId = () => 'p' + Math.random().toString(36).slice(2, 8)
@@ -156,6 +169,14 @@ export default function App() {
   const [renamingTreeId, setRenamingTreeId] = useState(null)
   const [renameValue, setRenameValue] = useState('')
 
+  // 跨设备同步：配置（token + gistId）、提示文案、进行中状态
+  const [syncCfg, setSyncCfg] = useState(() => loadSyncConfig())
+  const [syncMsg, setSyncMsg] = useState('')
+  const [syncBusy, setSyncBusy] = useState(false)
+  // 拉取云端数据后不要再把它当作"用户修改"上传回去
+  const skipPushRef = useRef(false)
+  const pushTimerRef = useRef(null)
+
   // 启动时加载族谱数据（多份族谱模型 { trees, activeTreeId }）
   const [loading, setLoading] = useState(true)
   // 撤销：skipPrevRef 标记“这次保存不要覆盖快照”；canUndo 控制按钮是否可点
@@ -164,7 +185,23 @@ export default function App() {
   useEffect(() => {
     let cancelled = false
     ;(async () => {
-      const model = await loadTree({ seed: sampleData })
+      let model = await loadTree({ seed: sampleData })
+      // 已开启同步：如果云端比本地新，就用云端的
+      const cfg = loadSyncConfig()
+      if (cfg?.accessToken) {
+        try {
+          const payload = await pullRemote(cfg)
+          const remote = unpackModel(payload)
+          if (remote && remote.updatedAt > getLocalUpdatedAt()) {
+            skipPushRef.current = true
+            model = remote.model
+            setLocalUpdatedAt(remote.updatedAt)
+            setSyncMsg('已从云端同步最新族谱')
+          }
+        } catch (e) {
+          setSyncMsg(`云端同步失败：${e.message}`)
+        }
+      }
       if (!cancelled) {
         setData(model)
         setLoading(false)
@@ -182,8 +219,100 @@ export default function App() {
       saveTree(data, { keepPrev: skipPrevRef.current })
       skipPrevRef.current = false
       setCanUndo(true)
+
+      const ts = Date.now()
+      setLocalUpdatedAt(ts)
+
+      // 已开启同步：防抖 900ms 后自动上传，避免连续编辑时反复请求
+      const cfg = loadSyncConfig()
+      if (skipPushRef.current) {
+        skipPushRef.current = false
+      } else if (cfg?.accessToken) {
+        clearTimeout(pushTimerRef.current)
+        pushTimerRef.current = setTimeout(async () => {
+          try {
+            await pushRemote(loadSyncConfig(), packModel(data, ts))
+            setSyncMsg(`已同步到云端 ${new Date().toLocaleTimeString('zh-CN', { hour12: false })}`)
+          } catch (e) {
+            setSyncMsg(`上传失败：${e.message}`)
+          }
+        }, 900)
+      }
     }
   }, [data, loading])
+
+  // ===== 跨设备同步：连接 / 手动上传 / 手动拉取 / 断开 =====
+  const handleSyncLogin = async ({ url, anonKey, email, password, mode }) => {
+    setSyncBusy(true)
+    setSyncMsg(mode === 'signup' ? '正在注册同步账号…' : '正在登录同步账号…')
+    try {
+      const cfg = await signIn({ url, anonKey, email, password, mode })
+      saveSyncConfig(cfg)
+      setSyncCfg(cfg)
+      // 登录后先看看云端有没有数据：有且比本地新就拉取，没有就上传当前数据
+      const payload = await pullRemote(cfg)
+      const remote = unpackModel(payload)
+      if (remote && remote.updatedAt > getLocalUpdatedAt()) {
+        skipPushRef.current = true
+        setData(remote.model)
+        setLocalUpdatedAt(remote.updatedAt)
+        setSyncMsg('同步已开启，已拉取云端最新族谱')
+      } else {
+        const ts = Date.now()
+        await pushRemote(cfg, packModel(data, ts))
+        setLocalUpdatedAt(ts)
+        setSyncMsg('同步已开启，当前族谱已上传云端')
+      }
+    } catch (e) {
+      setSyncMsg(`同步失败：${e.message}`)
+    } finally {
+      setSyncBusy(false)
+    }
+  }
+
+  const handleSyncPush = async () => {
+    const cfg = loadSyncConfig()
+    if (!cfg?.accessToken) return
+    setSyncBusy(true)
+    setSyncMsg('正在上传…')
+    try {
+      const ts = Date.now()
+      await pushRemote(cfg, packModel(data, ts))
+      setLocalUpdatedAt(ts)
+      setSyncMsg('已上传当前族谱到云端')
+    } catch (e) {
+      setSyncMsg(`上传失败：${e.message}`)
+    } finally {
+      setSyncBusy(false)
+    }
+  }
+
+  const handleSyncPull = async () => {
+    const cfg = loadSyncConfig()
+    if (!cfg?.accessToken) return
+    setSyncBusy(true)
+    setSyncMsg('正在拉取云端数据…')
+    try {
+      const payload = await pullRemote(cfg)
+      const remote = unpackModel(payload)
+      if (!remote) throw new Error('云端还没有族谱数据')
+      skipPushRef.current = true
+      setData(remote.model)
+      setLocalUpdatedAt(remote.updatedAt)
+      setSelectedId(null)
+      setSyncMsg('已用云端数据覆盖本机数据')
+    } catch (e) {
+      setSyncMsg(`拉取失败：${e.message}`)
+    } finally {
+      setSyncBusy(false)
+    }
+  }
+
+  const handleSyncDisconnect = () => {
+    clearSyncConfig()
+    setSyncCfg(null)
+    setSyncMsg('已断开同步，数据仍保留在本机')
+  }
 
   // 撤销上一次修改：回到上一步的数据（只能退一步）
   const handleUndo = () => {
@@ -1065,6 +1194,16 @@ export default function App() {
                   </button>
                 </div>
               </div>
+
+              <SyncPanel
+                cfg={syncCfg}
+                status={syncMsg}
+                busy={syncBusy}
+                onLogin={handleSyncLogin}
+                onPush={handleSyncPush}
+                onPull={handleSyncPull}
+                onDisconnect={handleSyncDisconnect}
+              />
 
               <div className="panel-section">
                 <h3>当前账号</h3>
