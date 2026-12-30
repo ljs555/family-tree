@@ -173,7 +173,10 @@ export async function pullRemote(cfg) {
     headers: headers(c),
     cache: 'no-store',
   })
-  if (!res.ok) throw new Error(`读取云端失败（HTTP ${res.status}）`)
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    throw new Error(`读取云端失败（HTTP ${res.status}）${text ? '：' + text.slice(0, 120) : ''}`)
+  }
   const rows = await res.json()
   if (!Array.isArray(rows) || !rows.length) return null
   return rows[0].data

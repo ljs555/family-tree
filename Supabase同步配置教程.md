@@ -170,6 +170,7 @@ create policy "own row update" on public.family_tree
 |---|---|---|
 | `relation "public.family_tree" does not exist` | SQL 没跑成功 | 回到 SQL Editor 重新执行第 4 步整段 SQL |
 | `new row violates row-level security policy` | RLS 开了但策略没建 / 没登录成功 | 重跑第 4 步的三条 `create policy`；确认已「登录并开启同步」 |
+| `读取云端失败（HTTP 403）` / `permission denied for table family_tree` | 表建好了，但没给登录用户授予表权限 | 在 SQL Editor 执行：`grant usage on schema public to anon, authenticated; grant all on table public.family_tree to authenticated; grant all on table public.family_tree to anon;` |
 | `Invalid API key` / 401 | anon key 复制错或多了空格 | 重新从 Project Settings → API 复制，注意别带换行 |
 | `Email not confirmed` | 没关闭邮箱确认，也没点邮件链接 | 去邮箱点确认链接；或按第 5 步关闭确认后重新注册 |
 | `同步登录已过期，请到设置中心重新登录` | 长期未使用，刷新令牌失效 | 设置中心断开同步 → 重新填密码登录 |
