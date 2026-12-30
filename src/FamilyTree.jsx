@@ -275,31 +275,90 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
     }
   }, [data])
 
-  // 把当前画布内容合成到纸张底色上（画布本身是透明的，直接导出会是黑/透明底）
+  // 导出图片：先把画布"放大重绘"成高分辨率再截图。
+  // 原因：人一多，自适应缩放会把整棵树压得很小，此时按屏幕尺寸截图，
+  // 像素本来就不够，放大看必然发糊。这里按内容规模临时放大 2~5 倍，
+  // 导出高清图：把画布尺寸改成"和内容同比例"，再放大重绘一遍后截图。
+  // 关键点：不再沿用屏幕画布的宽高比（那样人多时上下全是空白、内容只占很小一块），
+  // 而是按内容包围盒的比例决定输出尺寸，让像素几乎全部用在树上；放大倍数同时受
+  // zoomRange（最大 3 倍）与总像素上限（约 4000 万）约束，避免内存爆掉。
   const buildPaperImage = async () => {
     const graph = graphRef.current
-    if (!graph) throw new Error('画布还未就绪')
-    const dataURL = await graph.toDataURL()
+    const el = containerRef.current
+    if (!graph || !el) throw new Error('画布还未就绪')
+
+    const { nodes } = buildGraphData(data)
+    const bbox = getContentBBox(nodes)
+    if (!bbox) throw new Error('当前没有可导出的内容')
+
+    const baseW = el.clientWidth
+    const baseH = el.clientHeight
+    const bw = bbox.maxX - bbox.minX
+    const bh = bbox.maxY - bbox.minY
+    if (!bw || !bh) throw new Error('当前没有可导出的内容')
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const PAD = 40 // 导出图四周留白（CSS 像素）
+    const TARGET_LONG_SIDE = 4000 // 内容长边目标像素（设备像素）
+    const MAX_AREA = 40e6 // 像素缓冲上限，防止大图把浏览器画布撑爆
+
+    // 放大倍数：内容长边尽量达到目标像素，至少 1.2 倍，最多 3 倍（zoomRange 上限）
+    let scale = TARGET_LONG_SIDE / (Math.max(bw, bh) * Math.max(dpr, 1))
+    scale = Math.max(1.2, Math.min(ZOOM_MAX, scale))
+
+    let outW = Math.round(bw * scale) + PAD * 2
+    let outH = Math.round(bh * scale) + PAD * 2
+    // 面积超限时等比缩小（按最坏的 2 倍 DPR 估算）
+    const area = outW * outH * 4
+    if (area > MAX_AREA) {
+      const k = Math.sqrt(MAX_AREA / area)
+      outW = Math.round(outW * k)
+      outH = Math.round(outH * k)
+      scale *= k
+    }
+
+    let dataURL
+    try {
+      graph.setSize(outW, outH)
+      // 按 exportScale 精确缩放（不能用 fitViewForScreen，它最多只放大到 1 倍）
+      await graph.zoomTo(scale, false, [outW / 2, outH / 2])
+      const center = graph.getViewportByCanvas([(bbox.minX + bbox.maxX) / 2, (bbox.minY + bbox.maxY) / 2])
+      await graph.translateBy([outW / 2 - center[0], outH / 2 - center[1]], false)
+      // 等两帧，确保放大后的重绘完成再截图
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      dataURL = await graph.toDataURL()
+    } finally {
+      // 无论成功失败都还原到原尺寸与自适应视图
+      try {
+        graph.setSize(baseW, baseH)
+        await fitViewForScreen(graph, bbox, baseW, baseH)
+      } catch (e) {
+        // 还原失败不影响导出结果
+      }
+    }
+
     const img = new Image()
     await new Promise((resolve, reject) => {
       img.onload = resolve
       img.onerror = () => reject(new Error('画布转图片失败'))
       img.src = dataURL
     })
-    const pad = 40
     const canvas = document.createElement('canvas')
-    canvas.width = img.width + pad * 2
-    canvas.height = img.height + pad * 2
+    canvas.width = img.width
+    canvas.height = img.height
     const ctx = canvas.getContext('2d')
-    ctx.fillStyle = '#f6fbff' // 与族谱画布一致的浅蓝底色
+    ctx.fillStyle = '#f6fbff' // 与族谱画布一致的浅蓝底色（画布本身是透明的）
     ctx.fillRect(0, 0, canvas.width, canvas.height)
-    ctx.drawImage(img, pad, pad)
+    ctx.drawImage(img, 0, 0)
     return canvas
   }
 
-  // 导出：下载当前视图的 PNG
+  // 导出：下载当前视图的 PNG（高清：临时放大画布重绘后再截图）
   const handleExport = async () => {
     try {
+      setToast('正在生成高清图片…')
+      // 让提示先渲染出来，再开始放大重绘（放大期间画面会短暂变化）
+      await new Promise((r) => setTimeout(r, 30))
       const canvas = await buildPaperImage()
       const link = document.createElement('a')
       link.download = `族谱-${new Date().toISOString().slice(0, 10)}.png`
