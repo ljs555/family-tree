@@ -35,21 +35,37 @@ export default function ParticleIntro({ persons = [], onDone }) {
       return
     }
 
+    // 系统开启"减少动态效果"，或手机端人数过多时，直接跳过开场动画，避免掉帧卡顿
+    const prefersReduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (prefersReduced || (isMobile && persons.length > 150)) {
+      finish()
+      return
+    }
+
     const DPR = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 2)
     canvas.width = w * DPR
     canvas.height = h * DPR
     ctx.scale(DPR, DPR)
 
+    // 名字粒子数量上限：人多时按世代顺序等距抽样，画面依然"满"，但绘制量可控
+    const MAX_NAMES = isMobile ? 28 : 90
+    const people =
+      persons.length <= MAX_NAMES
+        ? persons
+        : Array.from({ length: MAX_NAMES }, (_, i) => persons[Math.floor((i * persons.length) / MAX_NAMES)])
+
     // 族谱成员名字作为粒子
-    const names = persons.map((p) => p.name || '?').filter(Boolean)
+    const names = people.map((p) => p.name || '?').filter(Boolean)
     // 人名粒子数量必须与 names 数组等长，不能兜底成 1（否则会越界取到 undefined）
     const COUNT = names.length
 
     // 彩色点缀粒子（科技感光点）：环绕、闪烁，颜色丰富
     // 移动端大幅降低数量，避免卡顿
     const SPARK_COUNT = isMobile
-      ? Math.min(260, Math.floor((w * h) / 3000))
-      : Math.min(1500, Math.floor((w * h) / 600))
+      ? Math.min(130, Math.floor((w * h) / 5000))
+      : Math.min(1200, Math.floor((w * h) / 700))
     const sparks = []
     const sparkHues = [195, 215, 260, 285, 320, 45, 150, 180] // 青、蓝、紫、品红、金、绿等
     for (let i = 0; i < SPARK_COUNT; i++) {
@@ -65,7 +81,7 @@ export default function ParticleIntro({ persons = [], onDone }) {
     }
 
     // 计算世代范围，用于分层聚成树
-    const gens = persons.map((p) => p.generation || 1)
+    const gens = people.map((p) => p.generation || 1)
     const minGen = Math.min(...gens)
     const maxGen = Math.max(...gens)
 
@@ -84,13 +100,13 @@ export default function ParticleIntro({ persons = [], onDone }) {
     // 祖辈在顶部，后代在下方；同层成员沿水平轴左右展开。
     const genCount = maxGen - minGen + 1
     const byGen = {}
-    persons.forEach((p) => {
+    people.forEach((p) => {
       const g = p.generation || 1
       ;(byGen[g] = byGen[g] || []).push(p)
     })
 
     const targets = pts.map((pt, i) => {
-      const person = persons[i]
+      const person = people[i]
       const g = person.generation || 1
       const siblings = byGen[g] || []
       const idx = siblings.findIndex((s) => s.id === person.id)
@@ -111,9 +127,17 @@ export default function ParticleIntro({ persons = [], onDone }) {
     let start = performance.now()
     const DURATION = 5200 // 总时长 5.2 秒
 
+    let frameNo = 0
     const render = (now) => {
       const t = now - start
       const progress = Math.min(1, t / DURATION)
+
+      // 手机端隔帧绘制（约 30fps）：观感几乎不变，CPU 占用直接减半
+      frameNo += 1
+      if (isMobile && frameNo % 2 === 0) {
+        raf = requestAnimationFrame(render)
+        return
+      }
 
       ctx.clearRect(0, 0, w, h)
 
@@ -176,6 +200,8 @@ export default function ParticleIntro({ persons = [], onDone }) {
       }
       ctx.restore()
 
+      // 字体设置是 Canvas 里较贵的操作：字号量化到 4px 档 + 只在变化时设置
+      let lastFont = ''
       for (let i = 0; i < COUNT; i++) {
         const p = pts[i]
         const tg = targets[i]
@@ -200,10 +226,15 @@ export default function ParticleIntro({ persons = [], onDone }) {
         const sy = cy + py * s * scale
 
         // 字号与亮度随深度变化
-        const fontSize = Math.max(10, 20 * s * (0.8 + 0.2 * Math.sin(now * 0.002 + p.phase)))
+        const rawSize = Math.max(10, 20 * s * (0.8 + 0.2 * Math.sin(now * 0.002 + p.phase)))
+        const fontSize = Math.round(rawSize / 4) * 4
         const alpha = Math.min(1, 0.4 + s * 0.6)
 
-        ctx.font = `600 ${fontSize}px 'PingFang SC', 'Microsoft YaHei', sans-serif`
+        const font = `600 ${fontSize}px 'PingFang SC', 'Microsoft YaHei', sans-serif`
+        if (font !== lastFont) {
+          ctx.font = font
+          lastFont = font
+        }
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
 
