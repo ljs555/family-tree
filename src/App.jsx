@@ -386,6 +386,9 @@ export default function App() {
           <div className="login-hero-deco" />
           <div className="login-hero-mountains" />
           <div className="login-hero-mist" />
+          {/* 顶部左右两侧竖排古训 */}
+          <div className="hero-motto hero-motto-left">参天之木　必有其根</div>
+          <div className="hero-motto hero-motto-right">怀山之水　必有其源</div>
           <div className="login-hero-inner">
             <div className="hero-mark">
               <LogoSvg />

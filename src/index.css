@@ -854,6 +854,30 @@ body {
   pointer-events: none;
 }
 
+/* 顶部左右竖排古训（隶书/行楷，仿古籍题款） */
+.hero-motto {
+  position: absolute;
+  top: 36px;
+  z-index: 2;
+  writing-mode: vertical-rl;
+  font-family: 'LiSu', 'STLiti', 'STXingkai', 'Xingkai SC', 'KaiTi', serif;
+  font-size: 15.5px;
+  letter-spacing: 8px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.52);
+  text-shadow: 0 2px 10px rgba(10, 40, 90, 0.28);
+  pointer-events: none;
+  user-select: none;
+}
+
+.hero-motto-left {
+  left: 40px;
+}
+
+.hero-motto-right {
+  right: 40px;
+}
+
 /* 竖排题字（右上）：祖德流芳 宗功耀世 诗书继世 忠厚传家 */
 .hero-verse {
   position: absolute;
@@ -1529,6 +1553,22 @@ body {
   .hero-verse,
   .hero-seal-red {
     display: none;
+  }
+
+  /* 手机端保留顶部左右古训，但缩小贴边 */
+  .hero-motto {
+    top: 14px;
+    font-size: 10.5px;
+    letter-spacing: 3px;
+    color: rgba(255, 255, 255, 0.62);
+  }
+
+  .hero-motto-left {
+    left: 10px;
+  }
+
+  .hero-motto-right {
+    right: 10px;
   }
 
   .login-hero-inner::before {
