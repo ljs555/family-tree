@@ -88,8 +88,22 @@ const DEFAULT_BEHAVIORS = [
 export default function FamilyTree({ data, title = '族谱', onSelectPerson, landscape, onToggleLandscape, onChangeView, noViewSwitch }) {
   const containerRef = useRef(null)
   const graphRef = useRef(null)
-  // 记录画布当前渲染的是哪一份数据，用于区分"首次创建"和"数据变化"
-  const dataRef = useRef(null)
+  // 记录画布当前渲染的是「哪一份数据 + 哪一套收起状态」，用于区分"首次创建"和"需要重排"
+  const layoutRef = useRef({ data: null, collapsed: null })
+  // 被收起的分支：这些人物本身仍然显示，但他们的后代整体隐藏（点节点下方的小徽标切换）
+  const [collapsed, setCollapsed] = useState(() => new Set())
+  // 收起/展开某个人的后代分支
+  const toggleCollapse = (personId) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev)
+      if (next.has(personId)) next.delete(personId)
+      else next.add(personId)
+      return next
+    })
+  }
+  // 画布的点击回调只在挂载时绑定一次，用 ref 取到最新的切换函数，避免闭包拿到旧函数
+  const toggleCollapseRef = useRef(toggleCollapse)
+  toggleCollapseRef.current = toggleCollapse
   const [err, setErr] = useState(null)
   // 导出/打印的提示文案，2.6 秒后自动消失
   const [toast, setToast] = useState('')
@@ -109,10 +123,10 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
     let resizeObserver
     let revealTimer
 
-    dataRef.current = data // 首次创建用的就是这份数据
+    layoutRef.current = { data, collapsed } // 首次创建用的就是这份数据与收起状态
 
     try {
-      const { nodes, edges } = buildGraphData(data)
+      const { nodes, edges } = buildGraphData(data, { collapsed })
       // 内容包围盒（用于渲染后的自适应缩放）
       const bbox = getContentBBox(nodes)
 
@@ -150,6 +164,24 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
                 : 'l(90) 0:#69a4fb 1:#2f74e6',
             stroke: 'rgba(255,255,255,0.75)',
             lineWidth: 1.5,
+            // 收起/展开小徽标：只有"有后代"或"已被收起"的节点才有。
+            // 已收起显示 +隐藏人数（橙色），未收起显示 −（蓝色），点它切换分支
+            badges: (d) =>
+              d.data?.collapsible
+                ? [
+                    {
+                      text: d.data.hiddenCount > 0 ? '+' + d.data.hiddenCount : '−',
+                      placement: 'bottom',
+                      offsetY: 10,
+                      fontSize: 10,
+                      lineWidth: 1,
+                      fill: '#fff',
+                      backgroundFill: d.data.hiddenCount > 0 ? '#ff8a3d' : '#2f74e6',
+                      backgroundRadius: 9,
+                      padding: [2, 6, 2, 6],
+                    },
+                  ]
+                : [],
             // 左侧圆形小人头像
             iconSrc: AVATAR_SRC,
             iconWidth: 18,
@@ -181,6 +213,22 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
       })
 
       graph.on('node:click', (evt) => {
+        // 点在节点下方的「+N / −」徽标上：收起或展开这条分支，不打开人物详情。
+        // 徽标是节点内部的子图形（className 形如 badge-0）；点到徽标文字时拿到的是它里层的
+        // text，所以向上找几层，看祖先里有没有 badge。
+        let shape = evt?.originalTarget
+        let onBadge = false
+        for (let i = 0; i < 4 && shape; i++) {
+          if (String(shape.className || '').includes('badge')) {
+            onBadge = true
+            break
+          }
+          shape = shape.parentNode
+        }
+        if (onBadge) {
+          toggleCollapseRef.current?.(evt.target.id)
+          return
+        }
         onSelectPerson?.(evt.target.id)
       })
 
@@ -254,15 +302,17 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 数据变化（新增子女、添加配偶、编辑、删除…）时在原画布上更新数据并重新适配视图
+  // 数据变化（新增子女、添加配偶、编辑、删除…）或收起/展开分支时，
+  // 在原画布上更新数据并重新适配视图（不销毁重建，所以不会闪）
   useEffect(() => {
     const graph = graphRef.current
     const el = containerRef.current
     if (!graph || !el) return
-    if (dataRef.current === data) return // 与画布当前数据一致，无需处理
-    dataRef.current = data
+    // 数据和收起状态都没变（例如父组件只是重新渲染），不需要重排
+    if (layoutRef.current.data === data && layoutRef.current.collapsed === collapsed) return
+    layoutRef.current = { data, collapsed }
     try {
-      const { nodes, edges } = buildGraphData(data)
+      const { nodes, edges } = buildGraphData(data, { collapsed })
       const bbox = getContentBBox(nodes)
       graph.setData({ nodes, edges })
       graph.render().then(() => {
@@ -273,7 +323,7 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
     } catch (e) {
       console.warn('FamilyTree update warn', e)
     }
-  }, [data])
+  }, [data, collapsed])
 
   // 导出图片：先把画布"放大重绘"成高分辨率再截图。
   // 原因：人一多，自适应缩放会把整棵树压得很小，此时按屏幕尺寸截图，
@@ -287,7 +337,7 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
     const el = containerRef.current
     if (!graph || !el) throw new Error('画布还未就绪')
 
-    const { nodes } = buildGraphData(data)
+    const { nodes } = buildGraphData(data, { collapsed })
     const bbox = getContentBBox(nodes)
     if (!bbox) throw new Error('当前没有可导出的内容')
 
@@ -394,6 +444,12 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
         <div style={{ position: 'absolute', top: 0, left: 0, background: '#fee', color: '#c00', padding: 12, fontSize: 12, whiteSpace: 'pre-wrap' }}>
           {err}
         </div>
+      )}
+      {/* 有分支被收起时，左上角给一个一键展开的入口 */}
+      {!err && collapsed.size > 0 && (
+        <button className="collapse-chip" onClick={() => setCollapsed(new Set())} title="展开所有被收起的后代分支">
+          已收起 {collapsed.size} 个分支 · 展开全部
+        </button>
       )}
       {!err && (
         <>

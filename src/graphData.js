@@ -8,7 +8,10 @@ const SPOUSE_GAP = 12 // 夫妻节点中心间距的额外间隔
 const FAMILY_GAP = 32 // 家庭之间的水平间距
 const GEN_GAP = 88 // 世代之间的垂直间距
 
-export function buildGraphData(data) {
+// options.collapsed：被"收起"的人物 id 集合。被收起的人仍然显示，
+// 但其所有后代（子女、孙辈……）整体隐藏，布局只按剩下的主干计算，所以画面会明显变窄。
+export function buildGraphData(data, options = {}) {
+  const collapsed = options.collapsed instanceof Set ? options.collapsed : new Set(options.collapsed || [])
   const nodes = []
   const edges = []
   const personById = {}
@@ -76,12 +79,53 @@ export function buildGraphData(data) {
     }
   })
 
-  // 3. 找根家庭
+  // 2.2 计算"被收起"的后代家庭：从每个被收起的人的子家庭出发，整棵子树都隐藏
+  const hiddenFamilies = new Set()
+  collapsed.forEach((pid) => {
+    const fam = spouseFamily[pid]
+    if (!fam) return
+    const stack = [...(childrenOf[fam.id] || [])]
+    while (stack.length) {
+      const fid = stack.pop()
+      if (hiddenFamilies.has(fid)) continue
+      hiddenFamilies.add(fid)
+      ;(childrenOf[fid] || []).forEach((cid) => stack.push(cid))
+    }
+  })
+
+  // 只保留没被隐藏的子家庭，布局（量宽度、定位）都基于它
+  const kids = (famId) => (childrenOf[famId] || []).filter((cid) => !hiddenFamilies.has(cid))
+
+  // 每个家庭展示的人数（用于统计"收起后一共隐藏了多少人"）
+  const famPersonCount = {}
+  families.forEach((f) => {
+    famPersonCount[f.id] = (f.husbandId ? 1 : 0) + (f.wifeId ? 1 : 0)
+  })
+  const collapsedHidden = {} // 人物 id -> 被其收起隐藏的人数
+  collapsed.forEach((pid) => {
+    const fam = spouseFamily[pid]
+    if (!fam) return
+    let count = 0
+    const stack = [...(childrenOf[fam.id] || [])]
+    const seen = new Set()
+    while (stack.length) {
+      const fid = stack.pop()
+      if (seen.has(fid)) continue
+      seen.add(fid)
+      count += famPersonCount[fid] || 0
+      ;(childrenOf[fid] || []).forEach((cid) => stack.push(cid))
+    }
+    collapsedHidden[pid] = count
+  })
+
+  // 3. 找根家庭（被隐藏的家庭不算根）
   const hasParent = {}
   Object.values(childrenOf).forEach((childFams) => {
-    childFams.forEach((cf) => (hasParent[cf] = true))
+    childFams.forEach((cf) => {
+      if (!hiddenFamilies.has(cf)) hasParent[cf] = true
+    })
   })
-  const rootFamilies = families.filter((f) => !hasParent[f.id])
+  const rootFamilies = families.filter((f) => !hiddenFamilies.has(f.id) && !hasParent[f.id])
 
   // 4. 自底向上计算每个家庭子树宽度
   const subtreeWidth = {}
@@ -92,7 +136,7 @@ export function buildGraphData(data) {
     seen.add(famId)
     const f = families.find((ff) => ff.id === famId)
     const selfW = (f.husbandId && f.wifeId) ? NODE_W * 2 + SPOUSE_GAP : NODE_W
-    const childFams = childrenOf[famId] || []
+    const childFams = kids(famId)
     if (childFams.length === 0) {
       subtreeWidth[famId] = selfW
       return selfW
@@ -114,7 +158,7 @@ export function buildGraphData(data) {
     seen.add(famId)
     famX[famId] = x
     famY[famId] = y
-    const childFams = childrenOf[famId] || []
+    const childFams = kids(famId)
     if (childFams.length === 0) return
     let totalW = 0
     childFams.forEach((cid) => (totalW += subtreeWidth[cid] || 0))
@@ -136,9 +180,10 @@ export function buildGraphData(data) {
     curRootX += subtreeWidth[f.id] + FAMILY_GAP
   })
 
-  // 6. 生成节点坐标
+  // 6. 生成节点坐标（被收起分支里的人不生成节点）
   data.persons.forEach((p) => {
     const fam = spouseFamily[p.id]
+    if (fam && hiddenFamilies.has(fam.id)) return
     let x = 0
     let y = 0
     if (fam) {
@@ -153,6 +198,11 @@ export function buildGraphData(data) {
       y = famY[fam.id]
     }
 
+    // 折叠按钮只挂在夫妻里的"代表"身上（优先丈夫），避免夫妻两人都出现一个按钮
+    const badgeOwner = fam ? fam.husbandId || fam.wifeId : null
+    const hiddenCount = collapsedHidden[p.id] || 0
+    const hasKids = fam ? kids(fam.id).length > 0 : false
+
     nodes.push({
       id: p.id,
       label: p.name,
@@ -166,9 +216,16 @@ export function buildGraphData(data) {
         zi: p.zi,
         note: p.note,
         full: p,
+        // 能否收起 / 是否已收起 / 收起后隐藏了多少人（画布上的小徽标用这几个字段）
+        collapsible: !!fam && badgeOwner === p.id && (hasKids || hiddenCount > 0),
+        collapsed: collapsed.has(p.id),
+        hiddenCount,
       },
     })
   })
+
+  // 全部被隐藏时直接返回空图，避免下面的 Math.min 取到 Infinity
+  if (!nodes.length) return { nodes, edges, personById }
 
   // 7. 整体平移，使内容从 (0,0) 开始（便于 autoFit 正确适配）
   const xs = nodes.map((n) => n.style.x)
@@ -180,9 +237,10 @@ export function buildGraphData(data) {
     n.style.y = n.style.y - minY + 40
   })
 
-  // 7. 生成边
+  // 7. 生成边（两端都被隐藏的连线不生成，否则会冒出没有节点的"孤儿"线）
+  const visibleIds = new Set(nodes.map((n) => n.id))
   data.marriages.forEach((m) => {
-    if (m.husbandId && m.wifeId) {
+    if (m.husbandId && m.wifeId && visibleIds.has(m.husbandId) && visibleIds.has(m.wifeId)) {
       edges.push({
         id: `spouse-${m.id}`,
         source: m.husbandId,
@@ -199,7 +257,7 @@ export function buildGraphData(data) {
   })
   Object.keys(childToParent).forEach((childId) => {
     const parentId = childToParent[childId]
-    if (parentId) {
+    if (parentId && visibleIds.has(childId) && visibleIds.has(parentId)) {
       edges.push({
         id: `child-${childId}-${parentId}`,
         source: parentId,

@@ -2182,6 +2182,34 @@ body {
   background: #fdeeee;
 }
 
+/* 分支收起后的"一键展开"小条：画布左上角 */
+.collapse-chip {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-family: inherit;
+  color: var(--blue-700, #1f54a5);
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #cfe0f6;
+  border-radius: 999px;
+  box-shadow: 0 6px 16px rgba(31, 84, 165, 0.14);
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+
+.collapse-chip:hover {
+  background: var(--blue-050, #eef4ff);
+  color: var(--blue-600, #2f74e6);
+  transform: translateY(-1px);
+}
+
 /* 导出/打印的结果提示 */
 .tree-toast {
   position: absolute;
