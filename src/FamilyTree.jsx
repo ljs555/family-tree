@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Graph, register, ExtensionCategory, BaseLayout } from '@antv/g6'
 import { buildGraphData, NODE_W, NODE_H } from './graphData'
 import { printBook } from './printBook'
-import { saveBookPdf } from './printPdf'
 
 // 缩放范围：与 graph 的 zoomRange 保持一致，滚轮缩放时也用它做上下限
 const ZOOM_MIN = 0.25
@@ -428,6 +427,8 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
         setToast('正在生成 PDF…')
         // 先让提示渲染出来，再做耗时的绘制（人多时会有几百毫秒）
         await new Promise((r) => setTimeout(r, 30))
+        // 按需加载 PDF 模块（含 jsPDF），不占用首屏体积
+        const { saveBookPdf } = await import('./printPdf')
         const pages = saveBookPdf(model)
         setToast(`已生成 PDF（${pages} 页），请在下载列表里打开`)
       } catch (e) {

@@ -2,6 +2,7 @@
 // 手机浏览器基本会忽略 window.print()，所以改成直接生成一个 .pdf 文件让用户保存/转发。
 // 做法：用 Canvas 按 A4 纵向把谱书画出来（中文直接用系统字体绘制），
 // 再把每页压成 JPEG、按最小 PDF 结构拼成文件 —— 不引入任何第三方库。
+import { jsPDF } from 'jspdf'
 import { buildIndex } from './printBook'
 
 const PAGE_W = 794 // A4 纵向 96dpi 下的 CSS 像素
@@ -213,76 +214,14 @@ export function renderBookPages({ title = '族谱', persons = [], marriages = []
   return pages
 }
 
-function jpegBytes(canvas) {
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.92)
-  const bin = atob(dataUrl.split(',')[1])
-  const bytes = new Uint8Array(bin.length)
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-  return bytes
-}
-
-// 最小 PDF 拼装：每页一张整页 JPEG（DCTDecode），不需要嵌入中文字体
-function packPdf(jpegs) {
-  const pageW = 595.28 // A4 的磅值
-  const pageH = 841.89
-  const enc = new TextEncoder()
-  const chunks = []
-  const offsets = {}
-  let len = 0
-  const push = (v) => {
-    const b = typeof v === 'string' ? enc.encode(v) : v
-    chunks.push(b)
-    len += b.length
-  }
-  push('%PDF-1.4\n')
-  const total = 2 + jpegs.length * 3
-  offsets[1] = len
-  push('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n')
-  const kids = jpegs.map((_, i) => 3 + i * 3).join(' ')
-  offsets[2] = len
-  push('2 0 obj\n<< /Type /Pages /Count ' + jpegs.length + ' /Kids [' + kids + '] >>\nendobj\n')
-  jpegs.forEach((jpg, i) => {
-    const pageId = 3 + i * 3
-    const imgId = pageId + 1
-    const contentId = pageId + 2
-    offsets[pageId] = len
-    push(
-      pageId + ' 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pageW + ' ' + pageH +
-        '] /Resources << /XObject << /Im0 ' + imgId + ' 0 R >> >> /Contents ' + contentId + ' 0 R >>\nendobj\n'
-    )
-    offsets[imgId] = len
-    push(
-      imgId + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + PAGE_W * SCALE + ' /Height ' + PAGE_H * SCALE +
-        ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\nstream\n'
-    )
-    push(jpg)
-    push('\nendstream\nendobj\n')
-    const content = 'q ' + pageW + ' 0 0 ' + pageH + ' 0 0 cm /Im0 Do Q'
-    offsets[contentId] = len
-    push(contentId + ' 0 obj\n<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream\nendobj\n')
-  })
-  const xrefStart = len
-  let xref = 'xref\n0 ' + (total + 1) + '\n0000000000 65535 f \n'
-  for (let id = 1; id <= total; id++) xref += String(offsets[id]).padStart(10, '0') + ' 00000 n \n'
-  push(xref)
-  push('trailer\n<< /Size ' + (total + 1) + ' /Root 1 0 R >>\nstartxref\n' + xrefStart + '\n%%EOF\n')
-  return new Blob(chunks, { type: 'application/pdf' })
-}
-
-// 生成并下载 PDF，返回页数（调用方用来提示用户）
+// 生成并下载 PDF：用 jsPDF 把每页 JPEG 装进标准 PDF 文档（自己手写 PDF 结构在部分手机阅读器上打不开）
 export function saveBookPdf(model) {
   const pages = renderBookPages(model)
-  const blob = packPdf(pages.map(jpegBytes))
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = '族谱-谱书-' + new Date().toISOString().slice(0, 10) + '.pdf'
-  a.rel = 'noopener'
-  document.body.appendChild(a)
-  a.click()
-  setTimeout(() => {
-    a.remove()
-    URL.revokeObjectURL(url)
-  }, 10000)
+  const pdf = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait', compress: true })
+  pages.forEach((canvas, i) => {
+    if (i) pdf.addPage()
+    pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 595.28, 841.89)
+  })
+  pdf.save('族谱-谱书-' + new Date().toISOString().slice(0, 10) + '.pdf')
   return pages.length
 }
