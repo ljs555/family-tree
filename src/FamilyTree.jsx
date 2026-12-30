@@ -122,6 +122,7 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
     let handleWheel
     let resizeObserver
     let revealTimer
+    let pendingClick = null // 单击延后执行用的定时器（用来区分单击 / 双击）
 
     layoutRef.current = { data, collapsed } // 首次创建用的就是这份数据与收起状态
 
@@ -133,11 +134,6 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
       // 移动端检测：手机降低设备像素比 + 关闭节点阴影，提升缩放流畅度
       const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || containerRef.current.clientWidth < 520
 
-      // 收起/展开徽标的尺寸与位置：手机端整体放大并挪到节点下方空白处（离节点远一点），
-      // 手指点的时候不容易误点到"打开人物详情"的节点本体；桌面端保持小巧精致。
-      const COLLAPSE_BADGE = isMobile
-        ? { offsetY: 34, fontSize: 18, radius: 15, padding: [7, 13, 7, 13] }
-        : { offsetY: 10, fontSize: 10, radius: 9, padding: [2, 6, 2, 6] }
 
       graph = new Graph({
         container: containerRef.current,
@@ -168,28 +164,9 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
               d.data?.gender === '女'
                 ? 'l(90) 0:#f887ab 1:#ea4f88'
                 : 'l(90) 0:#69a4fb 1:#2f74e6',
-            stroke: 'rgba(255,255,255,0.75)',
-            lineWidth: 1.5,
-            // 收起/展开小徽标：只有"有后代"或"已被收起"的节点才有。
-            // 已收起显示 +隐藏人数（橙色），未收起显示 −（蓝色），点它切换分支。
-            // 手机端手指粗、屏幕小：徽标画得更大、离节点再远一点，并用更浅的描边，
-            // 这样在缩得很小的整棵树里也能看清、点得中。
-            badges: (d) =>
-              d.data?.collapsible
-                ? [
-                    {
-                      text: d.data.hiddenCount > 0 ? '+' + d.data.hiddenCount : '−',
-                      placement: 'bottom',
-                      offsetY: COLLAPSE_BADGE.offsetY,
-                      fontSize: COLLAPSE_BADGE.fontSize,
-                      lineWidth: 1,
-                      fill: '#fff',
-                      backgroundFill: d.data.hiddenCount > 0 ? '#ff8a3d' : '#2f74e6',
-                      backgroundRadius: COLLAPSE_BADGE.radius,
-                      padding: COLLAPSE_BADGE.padding,
-                    },
-                  ]
-                : [],
+            // 被收起的分支：描边改成橙色、加粗一点，一眼能看出这里还藏着后代
+            stroke: (d) => (d.data?.collapsed ? '#ff8a3d' : 'rgba(255,255,255,0.75)'),
+            lineWidth: (d) => (d.data?.collapsed ? 2.5 : 1.5),
             // 左侧圆形小人头像
             iconSrc: AVATAR_SRC,
             iconWidth: 18,
@@ -220,54 +197,29 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
         // 移动端开启更高性能的渲染：关闭阴影等（在 node 配置里已按 isMobile 处理）
       })
 
+      // 单击 = 打开人物详情；双击 = 收起 / 展开该分支（不再画「−」徽标，彻底避免点不中）。
+      // 单击要延后 300ms 左右再执行，留出"第二下点击"的判定时间，
+      // 否则双击会先弹一次人物详情再收起分支。
       graph.on('node:click', (evt) => {
-        // 点在节点下方的「+N / −」徽标上：收起或展开这条分支，不打开人物详情。
-        // 徽标是节点内部的子图形（className 形如 badge-0）；点到徽标文字时拿到的是它里层的
-        // text，所以向上找几层，看祖先里有没有 badge。
-        let shape = evt?.originalTarget
-        let onBadge = false
-        for (let i = 0; i < 4 && shape; i++) {
-          if (String(shape.className || '').includes('badge')) {
-            onBadge = true
-            break
-          }
-          shape = shape.parentNode
-        }
-        // 手机端再放宽一点：徽标只有十几像素，手指很难精确命中，
-        // 把"节点正下方这一小段"整块都算作点徽标（只对本身有后代/已收起的节点生效）
-        if (!onBadge && isMobile && evt.canvas) {
-          const nodeData = graph.getNodeData(evt.target.id)
-          if (nodeData?.data?.collapsible) {
-            const ax = evt.target?.attributes?.x
-            const ay = evt.target?.attributes?.y
-            if (typeof ax === 'number' && typeof ay === 'number') {
-              const dx = evt.canvas.x - ax
-              const dy = evt.canvas.y - ay
-              const halfH = NODE_H / 2
-              // 横向放宽到节点宽度的一半多一点，纵向覆盖节点下方整段徽标区域（含空档）
-              if (Math.abs(dx) <= NODE_W / 2 + 12 && dy >= halfH + 2 && dy <= halfH + 60) onBadge = true
-            }
-          }
-        }
-        if (onBadge) {
-          toggleCollapseRef.current?.(evt.target.id)
+        const id = evt.target.id
+        if (pendingClick && pendingClick.id === id) {
+          // 同一个节点连着点两下：判定为双击，取消待执行的"打开详情"
+          clearTimeout(pendingClick.timer)
+          pendingClick = null
+          toggleCollapseRef.current?.(id)
           return
         }
-        onSelectPerson?.(evt.target.id)
-      })
-
-      // 手机端点偏一点时会落在节点和徽标之间的空白处（画布事件），此时按"离哪个可收起节点
-      // 的徽标最近"来判断，仍然算作点徽标。这样手指不用精确对准十几像素的小圆点。
-      graph.on('canvas:click', (evt) => {
-        if (!isMobile || !evt?.canvas) return
-        const halfH = NODE_H / 2
-        const hit = graph.getNodeData().find((n) => {
-          if (!n?.data?.collapsible) return false
-          const dx = evt.canvas.x - n.style.x
-          const dy = evt.canvas.y - n.style.y
-          return Math.abs(dx) <= NODE_W / 2 + 14 && dy >= halfH + 2 && dy <= halfH + 62
-        })
-        if (hit) toggleCollapseRef.current?.(hit.id)
+        if (pendingClick) clearTimeout(pendingClick.timer)
+        pendingClick = {
+          id,
+          timer: setTimeout(
+            () => {
+              pendingClick = null
+              onSelectPerson?.(id)
+            },
+            isMobile ? 320 : 300
+          ),
+        }
       })
 
       // 鼠标滚轮缩放：以鼠标所在位置为缩放中心，指数步长让每一格滚轮的缩放幅度一致
@@ -327,6 +279,7 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
 
     return () => {
       if (revealTimer) clearTimeout(revealTimer)
+      if (pendingClick) clearTimeout(pendingClick.timer)
       if (resizeObserver) resizeObserver.disconnect()
       if (handleResize) window.removeEventListener('resize', handleResize)
       if (handleWheel && containerRef.current) {
