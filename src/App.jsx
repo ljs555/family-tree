@@ -483,7 +483,6 @@ export default function App() {
 
           <p className="login-foot">只读账号 lushi · 密码 123456</p>
           <p className="login-sign">岁次丙午 · 谨修族谱</p>
-          <p className="login-copy">© 2026 家族族谱 · 数据仅保存在本机浏览器</p>
         </section>
       </div>
     )

@@ -1503,14 +1503,6 @@ body {
   color: #a7b8d0;
 }
 
-.login-copy {
-  margin-top: -4px;
-  text-align: center;
-  font-size: 11px;
-  letter-spacing: 0.4px;
-  color: #c3d1e3;
-}
-
 /* 手机 / 窄屏：上下堆叠，品牌区收成顶部横幅 */
 @media (max-width: 860px) {
   .login-page {
