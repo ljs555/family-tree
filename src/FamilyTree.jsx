@@ -133,6 +133,12 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
       // 移动端检测：手机降低设备像素比 + 关闭节点阴影，提升缩放流畅度
       const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || containerRef.current.clientWidth < 520
 
+      // 收起/展开徽标的尺寸与位置：手机端整体放大并挪到节点下方空白处（离节点远一点），
+      // 手指点的时候不容易误点到"打开人物详情"的节点本体；桌面端保持小巧精致。
+      const COLLAPSE_BADGE = isMobile
+        ? { offsetY: 34, fontSize: 18, radius: 15, padding: [7, 13, 7, 13] }
+        : { offsetY: 10, fontSize: 10, radius: 9, padding: [2, 6, 2, 6] }
+
       graph = new Graph({
         container: containerRef.current,
         width: containerRef.current.clientWidth,
@@ -165,20 +171,22 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
             stroke: 'rgba(255,255,255,0.75)',
             lineWidth: 1.5,
             // 收起/展开小徽标：只有"有后代"或"已被收起"的节点才有。
-            // 已收起显示 +隐藏人数（橙色），未收起显示 −（蓝色），点它切换分支
+            // 已收起显示 +隐藏人数（橙色），未收起显示 −（蓝色），点它切换分支。
+            // 手机端手指粗、屏幕小：徽标画得更大、离节点再远一点，并用更浅的描边，
+            // 这样在缩得很小的整棵树里也能看清、点得中。
             badges: (d) =>
               d.data?.collapsible
                 ? [
                     {
                       text: d.data.hiddenCount > 0 ? '+' + d.data.hiddenCount : '−',
                       placement: 'bottom',
-                      offsetY: 10,
-                      fontSize: 10,
+                      offsetY: COLLAPSE_BADGE.offsetY,
+                      fontSize: COLLAPSE_BADGE.fontSize,
                       lineWidth: 1,
                       fill: '#fff',
                       backgroundFill: d.data.hiddenCount > 0 ? '#ff8a3d' : '#2f74e6',
-                      backgroundRadius: 9,
-                      padding: [2, 6, 2, 6],
+                      backgroundRadius: COLLAPSE_BADGE.radius,
+                      padding: COLLAPSE_BADGE.padding,
                     },
                   ]
                 : [],
@@ -225,11 +233,41 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
           }
           shape = shape.parentNode
         }
+        // 手机端再放宽一点：徽标只有十几像素，手指很难精确命中，
+        // 把"节点正下方这一小段"整块都算作点徽标（只对本身有后代/已收起的节点生效）
+        if (!onBadge && isMobile && evt.canvas) {
+          const nodeData = graph.getNodeData(evt.target.id)
+          if (nodeData?.data?.collapsible) {
+            const ax = evt.target?.attributes?.x
+            const ay = evt.target?.attributes?.y
+            if (typeof ax === 'number' && typeof ay === 'number') {
+              const dx = evt.canvas.x - ax
+              const dy = evt.canvas.y - ay
+              const halfH = NODE_H / 2
+              // 横向放宽到节点宽度的一半多一点，纵向覆盖节点下方整段徽标区域（含空档）
+              if (Math.abs(dx) <= NODE_W / 2 + 12 && dy >= halfH + 2 && dy <= halfH + 60) onBadge = true
+            }
+          }
+        }
         if (onBadge) {
           toggleCollapseRef.current?.(evt.target.id)
           return
         }
         onSelectPerson?.(evt.target.id)
+      })
+
+      // 手机端点偏一点时会落在节点和徽标之间的空白处（画布事件），此时按"离哪个可收起节点
+      // 的徽标最近"来判断，仍然算作点徽标。这样手指不用精确对准十几像素的小圆点。
+      graph.on('canvas:click', (evt) => {
+        if (!isMobile || !evt?.canvas) return
+        const halfH = NODE_H / 2
+        const hit = graph.getNodeData().find((n) => {
+          if (!n?.data?.collapsible) return false
+          const dx = evt.canvas.x - n.style.x
+          const dy = evt.canvas.y - n.style.y
+          return Math.abs(dx) <= NODE_W / 2 + 14 && dy >= halfH + 2 && dy <= halfH + 62
+        })
+        if (hit) toggleCollapseRef.current?.(hit.id)
       })
 
       // 鼠标滚轮缩放：以鼠标所在位置为缩放中心，指数步长让每一格滚轮的缩放幅度一致
