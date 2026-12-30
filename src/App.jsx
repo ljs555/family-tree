@@ -139,6 +139,8 @@ export default function App() {
     return !!localStorage.getItem('family.remember')
   })
   const [loginError, setLoginError] = useState('')
+  // 登录失败次数：作为错误提示的 key，保证每次失败都能重新播一遍抖动动画
+  const [loginFail, setLoginFail] = useState(0)
   const [showIntro, setShowIntro] = useState(false)
   // 待删除的人物 id（用于自定义确认弹窗）
   const [pendingDelete, setPendingDelete] = useState(null)
@@ -325,7 +327,21 @@ export default function App() {
       setShowIntro(true)
     } else {
       setLoginError('账号或密码错误')
+      setLoginFail((n) => n + 1)
     }
+  }
+
+  // 登录按钮点击：先在点击位置生成一圈水波纹，再执行登录
+  const handleLoginClick = (e) => {
+    const btn = e.currentTarget
+    const rect = btn.getBoundingClientRect()
+    const ripple = document.createElement('span')
+    ripple.className = 'btn-ripple'
+    ripple.style.left = `${e.clientX - rect.left}px`
+    ripple.style.top = `${e.clientY - rect.top}px`
+    btn.appendChild(ripple)
+    setTimeout(() => ripple.remove(), 620)
+    handleLogin()
   }
 
   const handleLogout = () => {
@@ -430,10 +446,15 @@ export default function App() {
             <span>记住账号密码</span>
           </label>
 
-          {loginError && <div className="login-error">{loginError}</div>}
+          {loginError && (
+            <div className="login-error" key={loginFail}>
+              <span className="login-error-dot" />
+              {loginError}
+            </div>
+          )}
 
-          <button className="btn-login" onClick={handleLogin}>
-            登录
+          <button className="btn-login" onClick={handleLoginClick}>
+            <span className="btn-login-text">登录</span>
           </button>
 
           <p className="login-foot">只读账号 lushi · 密码 123456</p>
