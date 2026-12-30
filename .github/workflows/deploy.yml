@@ -33,13 +33,6 @@ jobs:
       - name: Build
         run: npm run build
 
-      # 如果仓库的 Pages 站点被关闭（例如仓库曾改为私有），这一步会自动重新启用：
-      # 否则后面的 deploy-pages 会以 "Get Pages site failed" 失败
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

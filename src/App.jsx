@@ -6,6 +6,7 @@ import ParticleIntro from './ParticleIntro'
 import MemberList from './MemberList'
 import { sampleData } from './sampleData'
 import { loadTree, saveTree, loadPrev } from './cloud'
+import { encryptBackup, decryptBackup, isEncryptedBackup } from './backupCrypto'
 import SyncPanel from './SyncPanel'
 import {
   loadSyncConfig,
@@ -341,51 +342,97 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [backupMsg])
 
-  // 导出：把全部族谱数据存成一个 JSON 文件
-  const handleExportBackup = () => {
+  // 导出：把全部族谱数据存成一个文件
+  // 默认要求设置密码加密（AES-GCM），文件被转发或上传网盘也解不开；密码留空才导出明文
+  const handleExportBackup = async () => {
     const payload = {
       version: 1,
       exportedAt: new Date().toISOString(),
       activeTreeId: data.activeTreeId,
       trees: data.trees,
     }
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const pwd = window.prompt(
+      '为备份设置一个密码（至少 6 位，恢复时需要输入）。\n留空 = 导出不加密的明文备份。',
+      ''
+    )
+    if (pwd === null) return // 用户取消
+
+    const stamp = new Date().toISOString().slice(0, 10)
+    let text
+    let filename
+    if (pwd.trim()) {
+      if (pwd.length < 6) {
+        setBackupMsg('密码至少 6 位，已取消导出')
+        return
+      }
+      const again = window.prompt('再输入一次密码确认（忘记密码将无法恢复）', '')
+      if (again !== pwd) {
+        setBackupMsg('两次密码不一致，已取消导出')
+        return
+      }
+      try {
+        const envelope = await encryptBackup(payload, pwd)
+        text = JSON.stringify(envelope)
+        filename = `族谱备份-${stamp}.enc.json`
+      } catch (e) {
+        setBackupMsg(`加密失败：${e.message}`)
+        return
+      }
+    } else {
+      text = JSON.stringify(payload, null, 2)
+      filename = `族谱备份-${stamp}.json`
+    }
+
+    const blob = new Blob([text], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `族谱备份-${new Date().toISOString().slice(0, 10)}.json`
+    link.download = filename
     link.click()
     URL.revokeObjectURL(url)
-    setBackupMsg(`已导出 ${data.trees.length} 页族谱`)
+    setBackupMsg(
+      pwd.trim()
+        ? `已导出 ${data.trees.length} 页族谱（已加密，请牢记密码）`
+        : `已导出 ${data.trees.length} 页族谱（未加密）`
+    )
   }
 
-  // 恢复：读 JSON 文件，校验后整体覆盖本地数据（文件由画布工具条选择后传进来）
-  const handleImportBackup = (file) => {
+  // 恢复：读文件（明文或加密都可），校验后整体覆盖本地数据
+  const handleImportBackup = async (file) => {
     if (blockReadonly()) return
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result))
-        if (!Array.isArray(parsed.trees) || parsed.trees.length === 0) {
-          throw new Error('文件里没有族谱数据')
+    const text = await file.text().catch(() => '')
+    try {
+      let parsed = JSON.parse(text)
+      // 加密备份：先要密码，解密后再走原来的结构校验
+      if (isEncryptedBackup(parsed)) {
+        const pwd = window.prompt(`「${file.name}」是加密备份，请输入导出时设置的密码`, '')
+        if (pwd === null) return
+        try {
+          parsed = await decryptBackup(parsed, pwd)
+        } catch (e) {
+          setBackupMsg(`解密失败：${e.message}`)
+          return
         }
-        const valid = parsed.trees.every(
-          (t) => t && Array.isArray(t.persons) && Array.isArray(t.marriages)
-        )
-        if (!valid) throw new Error('族谱数据结构不正确')
-        if (!window.confirm(`将用备份覆盖当前的 ${data.trees.length} 页族谱，确定继续？`)) return
-        const activeTreeId = parsed.trees.some((t) => t.id === parsed.activeTreeId)
-          ? parsed.activeTreeId
-          : parsed.trees[0].id
-        setData({ trees: parsed.trees, activeTreeId })
-        setSelectedId(null)
-        setBackupMsg(`已恢复 ${parsed.trees.length} 页族谱`)
-      } catch (err) {
-        setBackupMsg(`导入失败：${err.message}`)
       }
+
+      if (!Array.isArray(parsed.trees) || parsed.trees.length === 0) {
+        throw new Error('文件里没有族谱数据')
+      }
+      const valid = parsed.trees.every(
+        (t) => t && Array.isArray(t.persons) && Array.isArray(t.marriages)
+      )
+      if (!valid) throw new Error('族谱数据结构不正确')
+      if (!window.confirm(`将用备份覆盖当前的 ${data.trees.length} 页族谱，确定继续？`)) return
+      const activeTreeId = parsed.trees.some((t) => t.id === parsed.activeTreeId)
+        ? parsed.activeTreeId
+        : parsed.trees[0].id
+      setData({ trees: parsed.trees, activeTreeId })
+      setSelectedId(null)
+      setBackupMsg(`已恢复 ${parsed.trees.length} 页族谱`)
+    } catch (err) {
+      setBackupMsg(`导入失败：${err.message}`)
     }
-    reader.readAsText(file)
   }
 
   // 全屏看谱：进入时尝试整页全屏并锁定横屏（安卓 Chrome 支持，iOS 会失败，
@@ -1256,7 +1303,8 @@ export default function App() {
                 <li>点击树上的名字，弹出此人的完整信息（父母、配偶、子女、事迹）。</li>
                 <li>按住空白处拖动可平移，滚轮或双指捏合可缩放。</li>
                 <li>画布左上角可调整缩放比例，右上角可切换树形 / 列表视图。</li>
-                <li>画布右下角：备份、恢复、撤销、横屏全屏、导出图片、打印。</li>
+                <li>左侧栏：备份（可设密码加密）、恢复、撤销；画布右下角：横屏全屏、导出图片、打印。</li>
+                <li>备份文件设了密码就一定要记住：没有密码无法恢复，也无人能从文件里还原出族谱。</li>
                 <li>编辑人物时留空父母会解除亲子关系，保存后请检查连线是否正确。</li>
                 <li>只读账号（lushi）只能查看，不能编辑、添加或删除。</li>
               </ul>
