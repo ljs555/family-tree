@@ -1,5 +1,6 @@
-// 谱书版式打印：按「世」分页，每世一张表（姓名/字辈/性别/生卒/父母/配偶/子女），
-// 事迹单独成块写在同世表格之后；不再是"整张画布缩放到一页"，人多也不会糊。
+// 谱书版式打印：按「世」分节，每世一张表（姓名/字辈/性别/生卒/父母/配偶/子女）。
+// 不再强制"每世一页"，也不打印事迹：内容从上往下自然流式排版，排满一页再接着排下一页
+// （跨页时表头会自动重复）。不再是"整张画布缩放到一页"，人多也不会糊。
 // 纯字符串拼装 + 隐藏 iframe 打印，不引入任何依赖。
 
 const esc = (v) =>
@@ -72,18 +73,6 @@ export function buildBookHtml({ title = '族谱', persons = [], marriages = [], 
         })
         .join('')
 
-      const notes = list
-        .filter((r) => (r.person.note || '').trim())
-        .map(
-          (r) =>
-            '<div class="note-item"><span class="note-name">' +
-            esc(r.person.name) +
-            '</span><div class="note-text">' +
-            esc(r.person.note) +
-            '</div></div>'
-        )
-        .join('')
-
       return [
         '<section class="gen">',
         '<h2><span class="gen-no">第 ' + g + ' 世</span><span class="gen-count">' + list.length + ' 人</span></h2>',
@@ -91,7 +80,6 @@ export function buildBookHtml({ title = '族谱', persons = [], marriages = [], 
         '<thead><tr><th>姓名</th><th>字辈</th><th>性别</th><th>生卒</th><th>父母</th><th>配偶</th><th>子女</th></tr></thead>',
         '<tbody>' + body + '</tbody>',
         '</table>',
-        notes ? '<div class="notes"><h3>事迹</h3>' + notes + '</div>' : '',
         '</section>',
       ].join('')
     })
@@ -110,20 +98,16 @@ export function buildBookHtml({ title = '族谱', persons = [], marriages = [], 
     '.cover-sub { margin: 0; font-size: 13pt; letter-spacing: 12px; color: #4a6b96; }',
     '.cover-rule { width: 120px; height: 1px; background: #a8bcd6; margin: 8px 0; }',
     '.cover-meta { margin: 0; font-size: 11pt; color: #5b7391; letter-spacing: 2px; }',
-    '.gen { page-break-before: always; }',
-    '.gen h2 { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 2px solid #2f74e6; font-size: 15pt; }',
+    '.gen { margin: 0 0 14px; page-break-inside: auto; }',
+    '.gen h2 { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 2px solid #2f74e6; font-size: 15pt; page-break-after: avoid; break-after: avoid; }',
     '.gen-count { font-size: 10pt; color: #6d839f; font-weight: 400; }',
     'table { width: 100%; border-collapse: collapse; font-size: 10pt; }',
+    'thead { display: table-header-group; }', // 表格跨页时每页重复表头
     'th, td { border: 1px solid #b9c6d6; padding: 5px 6px; vertical-align: top; text-align: left; line-height: 1.5; }',
     'th { background: #eef3fa; font-weight: 600; }',
     'tr { page-break-inside: avoid; }',
     '.c-name { font-weight: 600; white-space: nowrap; }',
     '.c-zi, .c-sm { white-space: nowrap; }',
-    '.notes { margin-top: 10px; page-break-inside: auto; }',
-    '.notes h3 { margin: 0 0 6px; font-size: 11.5pt; color: #2f74e6; }',
-    '.note-item { display: flex; gap: 8px; font-size: 10pt; line-height: 1.7; padding: 3px 0; border-bottom: 1px dotted #cdd9e8; page-break-inside: avoid; }',
-    '.note-name { flex: 0 0 72px; font-weight: 600; }',
-    '.note-text { flex: 1; white-space: pre-wrap; }',
     '</style></head><body>',
     '<section class="cover">',
     '<div class="cover-seal">谱</div>',

@@ -370,7 +370,7 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
     }
   }
 
-  // 打印：按「世」分页的谱书版式（A4 纵向，每世一张表），不再是整张图缩放
+  // 打印：按「世」分节的谱书版式（A4 纵向，内容自然流式排满整页再续下一页），不再是整张图缩放
   const handlePrint = () => {
     try {
       printBook({
@@ -378,7 +378,7 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
         persons: data?.persons || [],
         marriages: data?.marriages || [],
       })
-      setToast('已生成谱书版式（按世分页），正在打开打印预览')
+      setToast('已生成谱书版式（按世分节、整页排满），正在打开打印预览')
     } catch (e) {
       setToast(`打印失败：${e?.message || e}`)
     }
