@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Graph, register, ExtensionCategory, BaseLayout } from '@antv/g6'
 import { buildGraphData, NODE_W, NODE_H } from './graphData'
 import { printBook } from './printBook'
+import { saveBookPdf } from './printPdf'
 
 // 缩放范围：与 graph 的 zoomRange 保持一致，滚轮缩放时也用它做上下限
 const ZOOM_MIN = 0.25
@@ -412,23 +413,31 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
   }
 
   // 打印：按「世」分节的谱书版式（A4 纵向，内容自然流式排满整页再续下一页），不再是整张图缩放
-  const handlePrint = () => {
+  const handlePrint = async () => {
+    const model = {
+      title,
+      persons: data?.persons || [],
+      marriages: data?.marriages || [],
+    }
+    // 手机端：浏览器基本会忽略 window.print()，所以直接生成 PDF 文件下载
+    const isMobile =
+      /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+    if (isMobile) {
+      try {
+        setToast('正在生成 PDF…')
+        // 先让提示渲染出来，再做耗时的绘制（人多时会有几百毫秒）
+        await new Promise((r) => setTimeout(r, 30))
+        const pages = saveBookPdf(model)
+        setToast(`已生成 PDF（${pages} 页），请在下载列表里打开`)
+      } catch (e) {
+        setToast(`生成 PDF 失败：${e?.message || e}`)
+      }
+      return
+    }
     try {
-      const mode = printBook({
-        title,
-        persons: data?.persons || [],
-        marriages: data?.marriages || [],
-      })
-      if (mode === 'blocked') {
-        setToast('浏览器拦截了新窗口：请允许本站弹出窗口后重试')
-        return
-      }
-      if (mode === 'iframe') {
-        setToast('已生成谱书版式（按世分节、整页排满），正在打开打印预览')
-        return
-      }
-      // 手机端：谱书已在新页面打开，需要用户在新页面里点按钮
-      setToast('已在新页面打开谱书：点底部「打印 / 保存为 PDF」')
+      printBook(model)
+      setToast('已生成谱书版式（按世分节、整页排满），正在打开打印预览')
     } catch (e) {
       setToast(`打印失败：${e?.message || e}`)
     }
