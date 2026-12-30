@@ -384,11 +384,14 @@ export default function App() {
         {/* 左：品牌区（蓝色渐变 + 水墨山峦 + 栏底树影） */}
         <section className="login-hero">
           <div className="login-hero-deco" />
+          <div className="login-hero-mountains" />
+          <div className="login-hero-mist" />
           <div className="login-hero-inner">
             <div className="hero-mark">
               <LogoSvg />
             </div>
             <h1>家族族谱</h1>
+            <p className="hero-en">FAMILY CHRONICLE</p>
             <p className="hero-slogan">修谱 · 承脉 · 传家</p>
             <ul className="hero-points">
               <li>世代脉络一屏看清，夫妻子女关系一目了然</li>
@@ -396,12 +399,16 @@ export default function App() {
               <li>数据只保存在本机浏览器，可导出 JSON 备份</li>
             </ul>
           </div>
+          <div className="hero-seal">家谱</div>
         </section>
 
         {/* 右：登录表单 */}
         <section className="login-card">
           <h2>欢迎回来</h2>
           <p className="login-sub">请登录后查看与维护族谱</p>
+          <div className="login-divider">
+            <span>账户登录</span>
+          </div>
 
           <label className="login-field">
             <span>账号</span>
@@ -458,6 +465,7 @@ export default function App() {
           </button>
 
           <p className="login-foot">只读账号 lushi · 密码 123456</p>
+          <p className="login-copy">© 2026 家族族谱 · 数据仅保存在本机浏览器</p>
         </section>
       </div>
     )

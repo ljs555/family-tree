@@ -773,6 +773,54 @@ body {
   background: linear-gradient(158deg, #1d54b4 0%, #3576e2 48%, #66a3f2 100%);
 }
 
+/* 右上角一抹暖阳，打破纯蓝的单调 */
+.login-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 78% 10%, rgba(255, 226, 178, 0.32), transparent 30%),
+    radial-gradient(circle at 12% 88%, rgba(8, 34, 80, 0.3), transparent 46%);
+  pointer-events: none;
+}
+
+/* 底部水墨山峦 */
+.login-hero-mountains {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 52%;
+  background: url('./assets/ink-bg.svg') no-repeat center bottom / cover;
+  opacity: 0.32;
+  pointer-events: none;
+  /* 顶部渐隐，避免出现一条硬接缝 */
+  -webkit-mask-image: linear-gradient(to top, #000 30%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 30%, transparent 100%);
+}
+
+/* 缓慢飘动的云雾 */
+.login-hero-mist {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 40% 18% at 30% 58%, rgba(255, 255, 255, 0.22), transparent 70%),
+    radial-gradient(ellipse 34% 14% at 70% 72%, rgba(255, 255, 255, 0.16), transparent 70%);
+  animation: mist-drift 14s ease-in-out infinite alternate;
+}
+
+@keyframes mist-drift {
+  from {
+    transform: translate3d(-14px, 0, 0) scale(1);
+    opacity: 0.85;
+  }
+  to {
+    transform: translate3d(16px, -8px, 0) scale(1.06);
+    opacity: 1;
+  }
+}
+
 .login-hero-inner {
   position: relative;
   z-index: 2;
@@ -833,37 +881,72 @@ body {
   color: rgba(255, 255, 255, 0.88);
 }
 
+.hero-en {
+  margin: 10px 0 0;
+  font-size: 10.5px;
+  letter-spacing: 0.32em;
+  color: rgba(255, 255, 255, 0.6);
+  text-transform: uppercase;
+}
+
+/* 右下角印章 */
+.hero-seal {
+  position: absolute;
+  right: 44px;
+  bottom: 44px;
+  z-index: 2;
+  padding: 14px 7px;
+  font-size: 14px;
+  letter-spacing: 4px;
+  line-height: 1.3;
+  writing-mode: vertical-rl;
+  color: rgba(255, 255, 255, 0.82);
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(2px);
+}
+
 .hero-points {
-  margin: 34px 0 0;
+  margin: 30px 0 0;
   padding: 0;
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .hero-points li {
   position: relative;
-  padding-left: 18px;
+  padding: 11px 14px 11px 30px;
   font-size: 13.5px;
-  line-height: 1.6;
-  color: rgba(255, 255, 255, 0.9);
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.93);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  backdrop-filter: blur(4px);
 }
 
 .hero-points li::before {
   content: '';
   position: absolute;
-  left: 0;
-  top: 8px;
+  left: 13px;
+  top: 50%;
   width: 6px;
   height: 6px;
+  margin-top: -3px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.85);
+  background: #fff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.9);
 }
 
 /* 右：表单卡 */
 .login-card {
-  background: #fff;
+  position: relative;
+  background:
+    radial-gradient(circle at 88% 6%, rgba(214, 232, 255, 0.5), transparent 42%),
+    linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -924,6 +1007,25 @@ body {
   font-size: 13px;
   color: #7e93b3;
   margin-bottom: 8px;
+}
+
+/* 「账户登录」分隔标题 */
+.login-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 2px 0 2px;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: #9fb2ca;
+}
+
+.login-divider::before,
+.login-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #dbe7f7, transparent);
 }
 
 .login-field {
@@ -1218,6 +1320,14 @@ body {
   color: #a7b8d0;
 }
 
+.login-copy {
+  margin-top: -4px;
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 0.4px;
+  color: #c3d1e3;
+}
+
 /* 手机 / 窄屏：上下堆叠，品牌区收成顶部横幅 */
 @media (max-width: 860px) {
   .login-page {
@@ -1255,8 +1365,14 @@ body {
     letter-spacing: 4px;
   }
 
-  .hero-points {
+  .hero-points,
+  .hero-seal {
     display: none;
+  }
+
+  .login-hero-mountains {
+    height: 60%;
+    opacity: 0.22;
   }
 
   .login-card {
