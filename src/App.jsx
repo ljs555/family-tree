@@ -693,7 +693,6 @@ export default function App() {
             <span className="btn-login-text">登录</span>
           </button>
 
-          <p className="login-foot">只读账号 lushi · 密码 123456</p>
           <p className="login-sign">岁次丙午 · 谨修族谱</p>
         </section>
       </div>

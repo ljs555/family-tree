@@ -1507,13 +1507,6 @@ body {
   }
 }
 
-.login-foot {
-  margin-top: 6px;
-  text-align: center;
-  font-size: 12px;
-  color: #a7b8d0;
-}
-
 /* 手机 / 窄屏：上下堆叠，品牌区收成顶部横幅 */
 @media (max-width: 860px) {
   .login-page {
