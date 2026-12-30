@@ -215,6 +215,8 @@ export default function App() {
   // 数据变化时持久化（降级本地缓存，不阻塞 UI）
   useEffect(() => {
     if (data && !loading) {
+      // 只读账号不写本地、也不上传云端：即使界面出现漏网入口，也不可能改动数据
+      if (!canEdit) return
       // 撤销动作本身不再写快照，否则会把“撤销前的状态”冲掉
       saveTree(data, { keepPrev: skipPrevRef.current })
       skipPrevRef.current = false
@@ -243,6 +245,7 @@ export default function App() {
 
   // ===== 跨设备同步：连接 / 手动上传 / 手动拉取 / 断开 =====
   const handleSyncLogin = async ({ url, anonKey, email, password, mode }) => {
+    if (blockReadonly()) return
     setSyncBusy(true)
     setSyncMsg(mode === 'signup' ? '正在注册同步账号…' : '正在登录同步账号…')
     try {
@@ -271,6 +274,7 @@ export default function App() {
   }
 
   const handleSyncPush = async () => {
+    if (blockReadonly()) return
     const cfg = loadSyncConfig()
     if (!cfg?.accessToken) return
     setSyncBusy(true)
@@ -288,6 +292,7 @@ export default function App() {
   }
 
   const handleSyncPull = async () => {
+    if (blockReadonly()) return
     const cfg = loadSyncConfig()
     if (!cfg?.accessToken) return
     setSyncBusy(true)
@@ -316,6 +321,7 @@ export default function App() {
 
   // 撤销上一次修改：回到上一步的数据（只能退一步）
   const handleUndo = () => {
+    if (blockReadonly()) return
     const prev = loadPrev()
     if (!prev || !prev.trees?.length) {
       setBackupMsg('没有可撤销的修改')
@@ -355,6 +361,7 @@ export default function App() {
 
   // 恢复：读 JSON 文件，校验后整体覆盖本地数据（文件由画布工具条选择后传进来）
   const handleImportBackup = (file) => {
+    if (blockReadonly()) return
     if (!file) return
     const reader = new FileReader()
     reader.onload = () => {
@@ -449,6 +456,13 @@ export default function App() {
   }, [currentAccount])
 
   const canEdit = role === 'admin'
+
+  // 只读账号守卫：所有会改动数据的操作先过这道检查，返回 true 表示已拦下
+  const blockReadonly = () => {
+    if (canEdit) return false
+    setBackupMsg('只读账号不能修改族谱数据')
+    return true
+  }
 
   const handleLogin = () => {
     const acc = verifyAccount(loginAccount.trim(), loginPassword)
@@ -645,7 +659,8 @@ export default function App() {
   }
 
   const handleSavePerson = (form) => {
-    if (!canEdit || !activeTree) return
+    if (blockReadonly()) return
+    if (!activeTree) return
     setData((prev) => {
       const trees = prev.trees.map((t) =>
         t.id === activeTree.id
@@ -761,6 +776,7 @@ export default function App() {
   }
 
   const confirmDelete = () => {
+    if (blockReadonly()) return
     const id = pendingDelete
     if (!id || !activeTree) return
     setData((prev) => ({
@@ -826,6 +842,10 @@ export default function App() {
 
   // 提交重命名：空标题视为取消
   const commitRenameTree = () => {
+    if (!canEdit) {
+      setRenamingTreeId(null)
+      return
+    }
     const treeId = renamingTreeId
     const title = renameValue.trim()
     setRenamingTreeId(null)
@@ -851,6 +871,7 @@ export default function App() {
 
   // 确认删除族谱树
   const confirmDeleteTree = () => {
+    if (blockReadonly()) return
     const treeId = pendingDeleteTree
     if (!treeId) return
     setData((prev) => {
@@ -1195,15 +1216,22 @@ export default function App() {
                 </div>
               </div>
 
-              <SyncPanel
-                cfg={syncCfg}
-                status={syncMsg}
-                busy={syncBusy}
-                onLogin={handleSyncLogin}
-                onPush={handleSyncPush}
-                onPull={handleSyncPull}
-                onDisconnect={handleSyncDisconnect}
-              />
+              {canEdit ? (
+                <SyncPanel
+                  cfg={syncCfg}
+                  status={syncMsg}
+                  busy={syncBusy}
+                  onLogin={handleSyncLogin}
+                  onPush={handleSyncPush}
+                  onPull={handleSyncPull}
+                  onDisconnect={handleSyncDisconnect}
+                />
+              ) : (
+                <div className="panel-section">
+                  <h3>跨设备同步</h3>
+                  <p>只读账号不能配置同步、上传或覆盖数据，请用管理员账号操作。</p>
+                </div>
+              )}
 
               <div className="panel-section">
                 <h3>当前账号</h3>
@@ -1253,7 +1281,7 @@ export default function App() {
         </main>
       </div>
 
-      {showAddForm && (
+      {showAddForm && canEdit && (
         <PersonForm
           persons={activePersons}
           marriages={activeMarriages}
@@ -1263,7 +1291,7 @@ export default function App() {
         />
       )}
 
-      {editingPerson && (
+      {editingPerson && canEdit && (
         <PersonForm
           person={editingPerson}
           persons={activePersons}
