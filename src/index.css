@@ -753,66 +753,174 @@ body {
   justify-content: flex-end;
 }
 
-/* ===== 登录页 ===== */
+/* ===== 登录页：左侧蓝色品牌区 + 右侧白色表单卡 ===== */
 .login-page {
   min-height: 100vh;
   min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  background: #eef4fc;
+}
+
+/* 左：品牌区（蓝色渐变 + 水墨树影） */
+.login-hero {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: linear-gradient(160deg, #eef3fb 0%, #f5f6f8 100%);
+  padding: 56px 48px;
+  color: #fff;
+  background: linear-gradient(158deg, #1d54b4 0%, #3576e2 48%, #66a3f2 100%);
 }
 
-.login-card {
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
-  padding: 32px 28px;
+.login-hero-inner {
+  position: relative;
+  z-index: 2;
   width: 100%;
-  max-width: 360px;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+/* 栏底树影：两棵半透明树，跟侧栏同一张素材 */
+.login-hero-deco {
+  position: absolute;
+  inset: 0;
+  background-image: url('./assets/sidebar-tree.svg'), url('./assets/sidebar-tree.svg');
+  background-repeat: no-repeat, no-repeat;
+  background-size: 320px, 200px;
+  background-position: -40px calc(100% + 40px), calc(100% + 30px) calc(100% + 20px);
+  opacity: 0.18;
+  pointer-events: none;
+}
+
+.hero-mark {
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow: 0 6px 18px rgba(10, 40, 90, 0.18);
+}
+
+.login-hero h1 {
+  margin: 22px 0 0;
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: 3px;
+  color: #fff;
+}
+
+.hero-slogan {
+  margin: 10px 0 0;
+  font-size: 14.5px;
+  letter-spacing: 6px;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.hero-points {
+  margin: 34px 0 0;
+  padding: 0;
+  list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
-.login-logo {
-  font-size: 40px;
-  text-align: center;
+.hero-points li {
+  position: relative;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.hero-points li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+/* 右：表单卡 */
+.login-card {
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  padding: 56px clamp(28px, 7vw, 88px);
+}
+
+/* 表单元素统一宽度并居中 */
+.login-card > * {
+  width: 100%;
+  max-width: 360px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .login-card h2 {
-  text-align: center;
-  font-size: 22px;
-  color: #1f3a5f;
+  font-size: 26px;
+  font-weight: 600;
+  color: #14315c;
 }
 
 .login-sub {
-  text-align: center;
   font-size: 13px;
-  color: #888;
-  margin-top: -8px;
+  color: #7e93b3;
+  margin-bottom: 8px;
 }
 
 .login-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
-  color: #555;
+  gap: 7px;
+  font-size: 12.5px;
+  color: #5a6f8d;
 }
 
-.login-field input {
-  padding: 10px 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  font-size: 15px;
-  outline: none;
+/* 带图标的输入框 */
+.login-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.login-input svg {
+  position: absolute;
+  left: 13px;
+  color: #8aa4c8;
+  pointer-events: none;
+}
+
+.login-input input {
+  width: 100%;
+  padding: 11px 14px 11px 38px;
   font-family: inherit;
+  font-size: 15px;
+  color: #1f2a3a;
+  background: #f7fafe;
+  border: 1px solid #dbe7f7;
+  border-radius: 10px;
+  outline: none;
+  transition: border-color 0.16s, box-shadow 0.16s, background 0.16s;
 }
 
-.login-field input:focus {
-  border-color: #4a7ee0;
+.login-input input::placeholder {
+  color: #a9bcd6;
+}
+
+.login-input input:focus {
+  background: #fff;
+  border-color: #3b7ce8;
+  box-shadow: 0 0 0 3px rgba(59, 124, 232, 0.15);
 }
 
 .login-remember {
@@ -820,7 +928,7 @@ body {
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #666;
+  color: #5a6f8d;
   cursor: pointer;
   user-select: none;
 }
@@ -829,90 +937,130 @@ body {
   width: 15px;
   height: 15px;
   cursor: pointer;
-  accent-color: #4a7ee0;
+  accent-color: #3576e2;
 }
 
-/* 登录/注册切换标签 */
-.mode-tabs {
+/* 加载中的小转圈 */
+.login-loading {
   display: flex;
-  background: #eef1f6;
-  border-radius: 8px;
-  padding: 3px;
-  gap: 3px;
+  justify-content: center;
+  padding: 10px 0 2px;
 }
 
-.mode-tab {
-  flex: 1;
-  padding: 8px 0;
-  border: none;
-  background: transparent;
-  border-radius: 6px;
-  font-size: 14px;
-  color: #666;
-  cursor: pointer;
-  transition: all 0.15s;
+.login-loading span {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2.5px solid #dbe7f7;
+  border-top-color: #2f74e6;
+  animation: login-spin 0.8s linear infinite;
 }
 
-.mode-tab.active {
-  background: #fff;
-  color: #4a7ee0;
-  font-weight: 600;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+@keyframes login-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
-/* 图片验证码行 */
-.captcha-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.captcha-row input {
-  flex: 1;
-  min-width: 0;
-}
-
-.captcha-img {
-  flex-shrink: 0;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  cursor: pointer;
-  display: block;
-}
-
-.field-error {
-  font-style: normal;
-  color: #e05555;
-  font-size: 12px;
-}
-
+/* 错误提示 */
 .login-error {
-  background: #fdecec;
-  color: #c0392b;
-  padding: 8px 12px;
-  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
   font-size: 13px;
+  color: #c0392b;
+  background: #fdecec;
+  border: 1px solid #f8d7d7;
+  border-radius: 10px;
 }
 
+/* 登录按钮：蓝色渐变胶囊 */
 .btn-login {
-  padding: 12px;
-  background: #4a7ee0;
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  font-size: 16px;
+  margin-top: 4px;
+  padding: 13px;
+  font-family: inherit;
+  font-size: 15.5px;
   font-weight: 600;
+  letter-spacing: 2px;
+  color: #fff;
+  background: linear-gradient(135deg, #2f74e6 0%, #4f8bf2 100%);
+  border: none;
+  border-radius: 10px;
   cursor: pointer;
+  box-shadow: 0 8px 20px rgba(47, 116, 230, 0.28);
+  transition: transform 0.16s, box-shadow 0.16s, filter 0.16s;
 }
 
 .btn-login:hover {
-  background: #3a6cd0;
+  filter: brightness(1.05);
+  box-shadow: 0 10px 24px rgba(47, 116, 230, 0.34);
+  transform: translateY(-1px);
+}
+
+.btn-login:active {
+  transform: translateY(0);
 }
 
 .login-foot {
+  margin-top: 6px;
   text-align: center;
   font-size: 12px;
-  color: #aaa;
+  color: #a7b8d0;
+}
+
+/* 手机 / 窄屏：上下堆叠，品牌区收成顶部横幅 */
+@media (max-width: 860px) {
+  .login-page {
+    grid-template-columns: 1fr;
+    /* 上：品牌横幅（自适应高度）  下：表单卡（撑满剩余屏幕） */
+    grid-template-rows: auto 1fr;
+    background: #fff;
+  }
+
+  .login-hero {
+    padding: 30px 24px 26px;
+    align-items: flex-start;
+  }
+
+  .login-hero-inner {
+    max-width: none;
+    text-align: center;
+  }
+
+  .hero-mark {
+    margin: 0 auto;
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+  }
+
+  .login-hero h1 {
+    margin-top: 14px;
+    font-size: 24px;
+    letter-spacing: 2px;
+  }
+
+  .hero-slogan {
+    font-size: 12.5px;
+    letter-spacing: 4px;
+  }
+
+  .hero-points {
+    display: none;
+  }
+
+  .login-card {
+    padding: 26px 22px 40px;
+    margin: -18px 0 0;
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -8px 24px rgba(20, 49, 92, 0.08);
+    justify-content: flex-start;
+  }
+
+  .login-card h2 {
+    font-size: 22px;
+  }
 }
 
 /* ===== 当前用户徽章 ===== */

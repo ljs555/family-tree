@@ -89,6 +89,27 @@ function NavIcon({ name }) {
   )
 }
 
+// 登录页品牌图标：一棵抽象的树（与侧栏品牌图标同一风格）
+function LogoSvg() {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      width="26"
+      height="26"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M16 5.5 10.5 12.5h11L16 5.5Z" />
+      <path d="M16 11.5 8.5 20h15L16 11.5Z" />
+      <path d="M16 20v6.5" />
+    </svg>
+  )
+}
+
 export default function App() {
   const [authed, setAuthed] = useState(() => {
     return sessionStorage.getItem('family.auth') === '1'
@@ -315,48 +336,89 @@ export default function App() {
     setLoginPassword('')
   }
 
-  // 数据尚未加载 -> 加载提示
+  // 数据尚未加载 -> 加载提示（沿用登录页的新版式，只把表单换成提示）
   if (loading || !data) {
     return (
       <div className="login-page">
-        <div className="login-card">
-          <div className="login-logo">📜</div>
-          <h2>家族族谱</h2>
-          <p className="login-sub">正在加载族谱数据…</p>
-        </div>
+        <section className="login-hero">
+          <div className="login-hero-deco" />
+          <div className="login-hero-inner">
+            <div className="hero-mark">
+              <LogoSvg />
+            </div>
+            <h1>家族族谱</h1>
+            <p className="hero-slogan">修谱 · 承脉 · 传家</p>
+          </div>
+        </section>
+        <section className="login-card">
+          <h2>正在载入族谱</h2>
+          <p className="login-sub">第一次打开会准备示例数据，请稍候…</p>
+          <div className="login-loading">
+            <span />
+          </div>
+        </section>
       </div>
     )
   }
 
-  // 未登录 -> 登录页
+  // 未登录 -> 登录页（左侧品牌区 + 右侧表单卡，与主界面同一套蓝色/山水风格）
   if (!authed) {
     return (
       <div className="login-page">
-        <div className="login-card">
-          <div className="login-logo">📜</div>
-          <h2>家族族谱</h2>
-          <p className="login-sub">请输入账号密码登录</p>
+        {/* 左：品牌区（蓝色渐变 + 水墨山峦 + 栏底树影） */}
+        <section className="login-hero">
+          <div className="login-hero-deco" />
+          <div className="login-hero-inner">
+            <div className="hero-mark">
+              <LogoSvg />
+            </div>
+            <h1>家族族谱</h1>
+            <p className="hero-slogan">修谱 · 承脉 · 传家</p>
+            <ul className="hero-points">
+              <li>世代脉络一屏看清，夫妻子女关系一目了然</li>
+              <li>手机横屏全屏查看，外出也能随时翻阅</li>
+              <li>数据只保存在本机浏览器，可导出 JSON 备份</li>
+            </ul>
+          </div>
+        </section>
+
+        {/* 右：登录表单 */}
+        <section className="login-card">
+          <h2>欢迎回来</h2>
+          <p className="login-sub">请登录后查看与维护族谱</p>
 
           <label className="login-field">
             <span>账号</span>
-            <input
-              type="text"
-              placeholder="请输入账号"
-              value={loginAccount}
-              onChange={(e) => { setLoginAccount(e.target.value); setLoginError('') }}
-              onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
-            />
+            <div className="login-input">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="8" r="3.5" />
+                <path d="M4.5 20c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6" />
+              </svg>
+              <input
+                type="text"
+                placeholder="请输入账号"
+                value={loginAccount}
+                onChange={(e) => { setLoginAccount(e.target.value); setLoginError('') }}
+                onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
+              />
+            </div>
           </label>
 
           <label className="login-field">
             <span>密码</span>
-            <input
-              type="password"
-              placeholder="请输入密码"
-              value={loginPassword}
-              onChange={(e) => { setLoginPassword(e.target.value); setLoginError('') }}
-              onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
-            />
+            <div className="login-input">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="4.5" y="10" width="15" height="10" rx="2.5" />
+                <path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10" />
+              </svg>
+              <input
+                type="password"
+                placeholder="请输入密码"
+                value={loginPassword}
+                onChange={(e) => { setLoginPassword(e.target.value); setLoginError('') }}
+                onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
+              />
+            </div>
           </label>
 
           <label className="login-remember">
@@ -374,10 +436,8 @@ export default function App() {
             登录
           </button>
 
-          <p className="login-foot">
-            只读账号 lushi · 密码 123456
-          </p>
-        </div>
+          <p className="login-foot">只读账号 lushi · 密码 123456</p>
+        </section>
       </div>
     )
   }
