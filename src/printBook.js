@@ -122,9 +122,60 @@ export function buildBookHtml({ title = '族谱', persons = [], marriages = [], 
   ].join('\n')
 }
 
+// 手机端谱书页面顶部加的「打印 / 保存为 PDF」按钮条（只在屏幕上显示，打印时自动隐藏）。
+// 原因：手机浏览器基本不会执行 iframe 里的 print()（没有用户手势、部分浏览器直接忽略），
+// 所以改成把谱书打开成一个正常页面，让用户自己点按钮或走浏览器菜单里的"打印/存储为 PDF"。
+function withPrintBar(html) {
+  const bar = [
+    '<div class="print-bar">',
+    '<span class="print-tip">点右侧按钮打印；也可以在浏览器菜单里选「打印 / 存储为 PDF」</span>',
+    '<button class="print-go" onclick="window.print()">打印 / 保存为 PDF</button>',
+    '</div>',
+    '<style>',
+    '.print-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 99; display: flex; align-items: center; gap: 10px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: rgba(255,255,255,0.97); border-top: 1px solid #cfdff3; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; box-shadow: 0 -6px 18px rgba(31,84,165,0.10); }',
+    '.print-tip { flex: 1; font-size: 12px; line-height: 1.5; color: #5b7391; }',
+    '.print-go { flex: 0 0 auto; padding: 9px 16px; font-size: 14px; color: #fff; background: #2f74e6; border: 0; border-radius: 999px; }',
+    'body { padding-bottom: 76px; }',
+    '@media print { .print-bar { display: none; } body { padding-bottom: 0; } }',
+    '</style>',
+  ].join('')
+  return html.replace('</body>', bar + '</body>')
+}
+
+// 手机端：把谱书开成一个新页面，页面底部自带「打印 / 保存为 PDF」按钮
+function openPrintablePage(html) {
+  const full = withPrintBar(html)
+  let win = null
+  try {
+    win = window.open('', '_blank')
+  } catch (e) {
+    win = null
+  }
+  if (win) {
+    try {
+      win.document.open()
+      win.document.write(full)
+      win.document.close()
+      return 'window'
+    } catch (e) {
+      // 少数浏览器不允许写 about:blank，下面再用 Blob 方式试一次
+    }
+  }
+  try {
+    const url = URL.createObjectURL(new Blob([full], { type: 'text/html' }))
+    const win2 = window.open(url, '_blank')
+    if (win2) {
+      setTimeout(() => URL.revokeObjectURL(url), 60000)
+      return 'blob'
+    }
+  } catch (e) {
+    // 忽略，返回 blocked
+  }
+  return 'blocked'
+}
+
 // 用隐藏 iframe 打印，避免弹窗被浏览器拦截
-export function printBook(model) {
-  const html = buildBookHtml(model)
+function printInIframe(html) {
   const iframe = document.createElement('iframe')
   iframe.setAttribute('aria-hidden', 'true')
   iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;'
@@ -153,4 +204,15 @@ export function printBook(model) {
   if (doc.readyState === 'complete') setTimeout(run, 250)
   else iframe.onload = () => setTimeout(run, 250)
   setTimeout(run, 2000) // 兜底
+  return 'iframe'
+}
+
+// 打印入口：桌面端沿用隐藏 iframe 直接唤起打印对话框；
+// 手机端改用新页面 + 页面内按钮（iframe 里的 print() 在手机上基本无效）。
+// 返回值说明实际走了哪条路，调用方据此给不同的提示文案。
+export function printBook(model) {
+  const html = buildBookHtml(model)
+  const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.matchMedia?.('(pointer: coarse)').matches
+  if (isMobile) return openPrintablePage(html)
+  return printInIframe(html)
 }

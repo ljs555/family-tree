@@ -414,12 +414,21 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
   // 打印：按「世」分节的谱书版式（A4 纵向，内容自然流式排满整页再续下一页），不再是整张图缩放
   const handlePrint = () => {
     try {
-      printBook({
+      const mode = printBook({
         title,
         persons: data?.persons || [],
         marriages: data?.marriages || [],
       })
-      setToast('已生成谱书版式（按世分节、整页排满），正在打开打印预览')
+      if (mode === 'blocked') {
+        setToast('浏览器拦截了新窗口：请允许本站弹出窗口后重试')
+        return
+      }
+      if (mode === 'iframe') {
+        setToast('已生成谱书版式（按世分节、整页排满），正在打开打印预览')
+        return
+      }
+      // 手机端：谱书已在新页面打开，需要用户在新页面里点按钮
+      setToast('已在新页面打开谱书：点底部「打印 / 保存为 PDF」')
     } catch (e) {
       setToast(`打印失败：${e?.message || e}`)
     }
