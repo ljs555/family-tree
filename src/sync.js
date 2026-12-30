@@ -81,7 +81,28 @@ export async function signIn({ url, anonKey, email, password, mode = 'signin' })
   })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) {
-    throw new Error(body.error_description || body.msg || body.message || `登录失败（HTTP ${res.status}）`)
+    const raw = String(body.error_description || body.msg || body.message || '')
+    // 把 Supabase 的英文错误翻译成能直接照做的中文提示
+    if (/invalid login credentials/i.test(raw) || body.error === 'invalid_grant') {
+      throw new Error(
+        '邮箱或密码不对。若还没注册过，请先点「首次使用：注册账号」；若忘了密码，可到 Supabase → Authentication → Users 里点该用户重置'
+      )
+    }
+    if (/email not confirmed/i.test(raw)) {
+      throw new Error(
+        '账号还没确认：到 Supabase → Authentication → Users → 找到该邮箱 → ⋯ → Confirm email，然后再登录'
+      )
+    }
+    if (/user already registered/i.test(raw)) {
+      throw new Error('这个邮箱已注册过，直接点「登录并开启同步」即可')
+    }
+    if (/signups not allowed|signup.*disabled/i.test(raw)) {
+      throw new Error('项目关闭了注册：请在 Supabase → Authentication → Users 里手动 Add user 创建账号')
+    }
+    if (/password.*(short|least|characters)/i.test(raw)) {
+      throw new Error('密码太短：至少 6 位（建议 8 位以上）')
+    }
+    throw new Error(raw || `登录失败（HTTP ${res.status}）`)
   }
   // 注册后若项目要求邮箱确认，这里拿不到 access_token
   if (!body.access_token) {
