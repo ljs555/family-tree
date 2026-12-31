@@ -1315,34 +1315,9 @@ export default function App() {
           ))}
         </nav>
 
-        {/* 数据操作：备份 / 恢复 / 撤销（原来在画布底部，统一收到导航栏里） */}
-        <div className="sidebar-actions">
-          <button
-            className="side-action"
-            onClick={handleExportBackup}
-            title="把全部族谱导出为 JSON 备份文件"
-          >
-            备份
-          </button>
-          <button
-            className="side-action"
-            onClick={() => settingsBackupRef.current?.click()}
-            disabled={!canEdit}
-            title="从 JSON 备份文件恢复（仅管理员）"
-          >
-            恢复
-          </button>
-          <button
-            className="side-action"
-            onClick={handleUndo}
-            disabled={!canEdit || !canUndo}
-            title="回到上一次修改前的数据（只能退一步）"
-          >
-            撤销
-          </button>
-        </div>
+        {/* 备份 / 恢复 / 撤销 已统一收进「设置中心 → 数据安全」，侧栏只保留字辈输入框 */}
 
-        {/* 字辈：竖排输入框，填满「撤销」与「退出」之间的空白，透明底直接写 */}
+        {/* 字辈：竖排输入框，填满导航与「退出」之间的空白，透明底直接写 */}
         <div className="sidebar-zibei">
           {/* 用 textarea 而不是 input：竖排时一列写满会自动换到左边一列，
               手机上就能显示成「两列竖排」，而不是被截断只看到一列 */}
@@ -1603,26 +1578,39 @@ export default function App() {
               </div>
 
               <div className="panel-section">
-                <h3>数据安全</h3>
+                <h3>数据安全 · 备份 / 恢复 / 撤销</h3>
                 <p>
-                  族谱数据只保存在当前浏览器本地，不会上传服务器。换设备、清缓存或换浏览器都会看不到，
-                  建议定期「导出备份」把 JSON 文件另存一份。
+                  族谱默认存在当前浏览器本地；开启下面「跨设备同步」后，还会同时存在你自己的 Supabase 私有表里。
+                  换设备或清缓存前建议先「备份」把 JSON 另存一份（可设密码加密）；改错了可以「撤销」回到上一步。
                 </p>
                 <div className="panel-actions">
-                  <button className="btn-primary" onClick={handleExportBackup}>
-                    导出备份
+                  <button
+                    className="btn-primary"
+                    onClick={handleExportBackup}
+                    title="把全部族谱导出为 JSON 备份文件（可设密码加密）"
+                  >
+                    备份
                   </button>
                   <button
                     className="btn-ghost"
                     disabled={!canEdit}
                     onClick={() => settingsBackupRef.current?.click()}
+                    title="从 JSON 备份文件恢复（仅管理员）"
                   >
-                    导入备份
+                    恢复
                   </button>
-                  <button className="btn-ghost" disabled={!canUndo} onClick={handleUndo}>
-                    撤销上次修改
+                  <button
+                    className="btn-ghost"
+                    disabled={!canEdit || !canUndo}
+                    onClick={handleUndo}
+                    title="回到上一次修改前的数据（只能退一步）"
+                  >
+                    撤销
                   </button>
                 </div>
+                <p className="panel-tip">
+                  「撤销」只保留上一次修改前的状态，且没有可撤销内容时按钮为灰色。
+                </p>
               </div>
 
               {canEdit ? (
