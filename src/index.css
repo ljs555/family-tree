@@ -180,17 +180,19 @@ body {
 }
 
 .zibei-input {
-  /* 两列竖排的宽度：写满第一列自动换到左边一列（桌面字大，框也加宽） */
-  width: 58px;
+  /* 两列竖排的宽度：写满第一列自动换到左边一列
+     占满侧栏的内容区 = 侧栏宽度的 85%（196px 里的 168px），左右各留 14px 边距 */
+  width: 100%;
+  max-width: 100%;
   height: 100%;
   padding: 10px 0;
   writing-mode: vertical-rl;
   text-orientation: upright;
   font-family: 'KaiTi', 'STKaiti', 'Kaiti SC', 'Songti SC', 'SimSun', serif;
-  /* 桌面端字放大到 20px，一列两个字宽 ≈ 24px，两列刚好落在 58px 里 */
-  font-size: 20px;
-  letter-spacing: 4px;
-  line-height: 1.15;
+  /* 桌面端字再放大到 28px，一列 ≈ 34px，两列仍稳稳落在框内 */
+  font-size: 28px;
+  letter-spacing: 6px;
+  line-height: 1.2;
   /* 竖排里 text-align 控制上下方向：center 让字在空白区里居中显示 */
   text-align: center;
   white-space: pre-wrap;
@@ -1789,7 +1791,7 @@ body {
   /* 手机：字号跟着屏幕宽度走（13~15px），窄屏自动缩、宽屏自动放大，
      配合两列宽度 34px，保证三列排不下、两列正好 */
   .zibei-input {
-    width: 34px;
+    width: 34px;   /* 手机仍按窄栏固定宽度，不跟 85% 走 */
     padding: 6px 0;
     font-size: clamp(13px, 3.6vw, 15px);
     letter-spacing: 1.5px;

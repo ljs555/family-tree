@@ -248,11 +248,31 @@ export default function App() {
   }
   // 字辈输入框元素：用来量"两列能放多少字"
   const zibeiElRef = useRef(null)
+  // 竖排的文字默认贴着右边，框变宽后要靠右侧内边距把它推回中间
+  const centerZibeiText = (el, value) => {
+    if (!el) return
+    const cs = getComputedStyle(el)
+    const step = (parseFloat(cs.fontSize) || 15) + (parseFloat(cs.letterSpacing) || 0)
+    const perColumn = Math.max(1, Math.floor((el.clientHeight - 16) / step))
+    // 当前内容占几列（最多两列），按列宽把多余空间平均分到左右两侧
+    const cols = Math.min(2, Math.max(1, Math.ceil((value || '').length / perColumn) || 1))
+    const boxW = el.getBoundingClientRect().width - 2 /* 左右各 1px 边框 */
+    const pad = Math.max(0, Math.round((boxW - cols * step) / 2))
+    el.style.paddingRight = pad + 'px'
+    el.style.paddingLeft = pad + 'px'
+  }
   useEffect(() => {
     const el = zibeiElRef.current
     if (!el) return
     if (zibei.length > zibeiCapacity(el)) handleZibeiInput(zibei, el)
+    centerZibeiText(el, zibei)
   }, [zibei])
+  useEffect(() => {
+    // 屏幕旋转 / 窗口缩放后重新居中（框宽变了）
+    const onResize = () => centerZibeiText(zibeiElRef.current, profileRef.current.zibei)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   // 站名 / 字辈的最新值（上传云端时从 ref 取，避免防抖回调里拿到旧闭包）
   const profileRef = useRef({ siteName, zibei })
