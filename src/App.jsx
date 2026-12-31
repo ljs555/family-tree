@@ -1322,7 +1322,9 @@ export default function App() {
 
         {/* 字辈：竖排输入框，填满「撤销」与「退出」之间的空白，透明底直接写 */}
         <div className="sidebar-zibei">
-          <input
+          {/* 用 textarea 而不是 input：竖排时一列写满会自动换到左边一列，
+              手机上就能显示成「两列竖排」，而不是被截断只看到一列 */}
+          <textarea
             className="zibei-input"
             value={zibei}
             onChange={(e) => handleZibeiInput(e.target.value)}
@@ -1330,6 +1332,7 @@ export default function App() {
             aria-label="家族字辈，竖排记录"
             title="家族字辈：竖排记录，随时可改，自动保存在本机"
             spellCheck={false}
+            wrap="soft"
           />
         </div>
 

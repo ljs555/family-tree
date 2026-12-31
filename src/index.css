@@ -174,16 +174,19 @@ body {
 }
 
 .zibei-input {
-  width: 22px;
+  /* 两列竖排的宽度：写满第一列自动换到左边一列 */
+  width: 46px;
+  height: 100%;
   padding: 8px 0;
   writing-mode: vertical-rl;
   text-orientation: upright;
   font-family: 'KaiTi', 'STKaiti', 'Kaiti SC', 'Songti SC', 'SimSun', serif;
   font-size: 15px;
   letter-spacing: 3px;
-  line-height: 1.25;
+  line-height: 1.1;
   /* 竖排：从顶部开始往下排（text-align 在竖排里控制的是上下方向） */
   text-align: start;
+  white-space: pre-wrap;
   color: rgba(255, 255, 255, 0.94);
   background: transparent;
   border: none;
@@ -1768,6 +1771,14 @@ body {
     width: 100%;
     margin-top: 10px;
     padding-top: 10px;
+  }
+
+  /* 字辈：窄栏里字号收小，正好排得下两列竖排 */
+  .zibei-input {
+    width: 34px;
+    font-size: 14px;
+    letter-spacing: 2px;
+    line-height: 1.05;
   }
 
   /* 备份 / 恢复 / 撤销：窄栏里改成和导航一致的小方块按钮 */
