@@ -161,6 +161,54 @@ body {
   cursor: not-allowed;
 }
 
+/* 字辈：竖排输入框，占满「撤销」与「退出」之间的空白（透明底） */
+.sidebar-zibei {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  min-height: 80px;
+  margin: 14px 0 10px;
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+}
+
+.zibei-input {
+  width: 22px;
+  padding: 8px 0;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-family: 'KaiTi', 'STKaiti', 'Kaiti SC', 'Songti SC', 'SimSun', serif;
+  font-size: 15px;
+  letter-spacing: 3px;
+  line-height: 1.25;
+  /* 竖排：从顶部开始往下排（text-align 在竖排里控制的是上下方向） */
+  text-align: start;
+  color: rgba(255, 255, 255, 0.94);
+  background: transparent;
+  border: none;
+  border-radius: 9px;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  caret-color: #fff;
+  transition: background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.zibei-input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+  letter-spacing: 3px;
+}
+
+.zibei-input:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.zibei-input:focus {
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34);
+}
+
 /* 栏底树影装饰 */
 .sidebar-deco {
   position: absolute;

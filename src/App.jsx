@@ -219,6 +219,24 @@ export default function App() {
   const settingsBackupRef = useRef(null)
   // 族谱画布对外暴露的方法（搜索定位用：focusPerson）
   const treeApiRef = useRef(null)
+  // 字辈：侧栏竖排输入框里记录整族字辈用字，改完立刻存本地
+  const [zibei, setZibei] = useState(() => {
+    try {
+      return localStorage.getItem('family.zibei') || ''
+    } catch (e) {
+      return ''
+    }
+  })
+  const handleZibeiInput = (value) => {
+    // 竖排只保留一列字：去掉换行和空格，最多 40 字
+    const next = value.replace(/[\s\u3000]+/g, '').slice(0, 40)
+    setZibei(next)
+    try {
+      localStorage.setItem('family.zibei', next)
+    } catch (e) {
+      // 隐私模式写不进本地存储时忽略
+    }
+  }
   // 正在重命名的族谱页签 id 与输入框内容
   const [renamingTreeId, setRenamingTreeId] = useState(null)
   const [renameValue, setRenameValue] = useState('')
@@ -1262,6 +1280,19 @@ export default function App() {
           >
             撤销
           </button>
+        </div>
+
+        {/* 字辈：竖排输入框，填满「撤销」与「退出」之间的空白，透明底直接写 */}
+        <div className="sidebar-zibei">
+          <input
+            className="zibei-input"
+            value={zibei}
+            onChange={(e) => handleZibeiInput(e.target.value)}
+            placeholder="字辈"
+            aria-label="家族字辈，竖排记录"
+            title="家族字辈：竖排记录，随时可改，自动保存在本机"
+            spellCheck={false}
+          />
         </div>
 
         {/* 栏底树影 + 账号信息 */}
