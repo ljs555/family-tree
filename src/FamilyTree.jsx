@@ -466,22 +466,26 @@ const FamilyTree = forwardRef(function FamilyTree(
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
     const PAD = 40 // 导出图四周留白（CSS 像素）
-    const TARGET_LONG_SIDE = 4000 // 内容长边目标像素（设备像素）
-    const MAX_AREA = 40e6 // 像素缓冲上限，防止大图把浏览器画布撑爆
+    const TARGET_LONG_SIDE = 3000 // 内容长边目标像素（设备像素）
+    // 上限必须保守：画布实际像素 = CSS 尺寸 × devicePixelRatio，
+    // 面积过大时浏览器会直接丢弃 GPU 纹理甚至整页崩溃（表现为"导出后卡在加载页"）
+    const MAX_SIDE = 4096 // 单边上限（CSS 像素）
+    const MAX_AREA = 8e6 // 像素面积上限（按 2 倍 DPR 估算，约 4096×1953）
 
-    // 放大倍数：内容长边尽量达到目标像素，至少 1.2 倍，最多 3 倍（zoomRange 上限）
+    // 放大倍数：内容长边尽量达到目标像素，至少 1 倍，最多 2 倍（降低爆内存风险）
     let scale = TARGET_LONG_SIDE / (Math.max(bw, bh) * Math.max(dpr, 1))
-    scale = Math.max(1.2, Math.min(ZOOM_MAX, scale))
+    scale = Math.max(1, Math.min(2, ZOOM_MAX, scale))
 
     let outW = Math.round(bw * scale) + PAD * 2
     let outH = Math.round(bh * scale) + PAD * 2
-    // 面积超限时等比缩小（按最坏的 2 倍 DPR 估算）
-    const area = outW * outH * 4
-    if (area > MAX_AREA) {
-      const k = Math.sqrt(MAX_AREA / area)
-      outW = Math.round(outW * k)
-      outH = Math.round(outH * k)
-      scale *= k
+    // 单边超限 / 面积超限时等比缩小
+    const kSide = Math.min(1, MAX_SIDE / Math.max(outW, outH))
+    const kArea = Math.min(1, Math.sqrt(MAX_AREA / (outW * outH * 4)))
+    const k = Math.min(kSide, kArea)
+    if (k < 1) {
+      outW = Math.max(320, Math.round(outW * k))
+      outH = Math.max(320, Math.round(outH * k))
+      scale = Math.max(0.6, scale * k)
     }
 
     let dataURL
@@ -494,6 +498,20 @@ const FamilyTree = forwardRef(function FamilyTree(
       // 等两帧，确保放大后的重绘完成再截图
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
       dataURL = await graph.toDataURL()
+    } catch (err) {
+      // 大图可能超出浏览器限制而失败：退回按 1 倍导出一次，保证有结果、不拖垮页面
+      try {
+        outW = Math.min(MAX_SIDE, Math.max(320, Math.round(bw) + PAD * 2))
+        outH = Math.min(MAX_SIDE, Math.max(320, Math.round(bh) + PAD * 2))
+        graph.setSize(outW, outH)
+        await graph.zoomTo(1, false, [outW / 2, outH / 2])
+        const c2 = graph.getViewportByCanvas([(bbox.minX + bbox.maxX) / 2, (bbox.minY + bbox.maxY) / 2])
+        await graph.translateBy([outW / 2 - c2[0], outH / 2 - c2[1]], false)
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+        dataURL = await graph.toDataURL()
+      } catch (e2) {
+        throw new Error('图片尺寸过大，导出失败，请先收起部分分支后再试')
+      }
     } finally {
       // 无论成功失败都还原到原尺寸与自适应视图
       try {
@@ -517,6 +535,8 @@ const FamilyTree = forwardRef(function FamilyTree(
     ctx.fillStyle = '#f6fbff' // 与族谱画布一致的浅蓝底色（画布本身是透明的）
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.drawImage(img, 0, 0)
+    // 标记是否因为尺寸上限被压缩过：过大的族谱建议先收起分支再导出
+    canvas.capped = k < 1
     return canvas
   }
 
@@ -531,7 +551,11 @@ const FamilyTree = forwardRef(function FamilyTree(
       link.download = `族谱-${new Date().toISOString().slice(0, 10)}.png`
       link.href = canvas.toDataURL('image/png')
       link.click()
-      setToast(`已导出 PNG（${canvas.width}×${canvas.height}）`)
+      setToast(
+        canvas.capped
+          ? `已导出 PNG（${canvas.width}×${canvas.height}），内容过大已按上限导出，收起部分分支会更清晰`
+          : `已导出 PNG（${canvas.width}×${canvas.height}）`
+      )
     } catch (e) {
       setToast(`导出失败：${e?.message || e}`)
     }
