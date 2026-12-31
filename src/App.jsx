@@ -237,6 +237,20 @@ export default function App() {
       // 隐私模式写不进本地存储时忽略
     }
   }
+  // 站名 / 字辈的最新值（上传云端时从 ref 取，避免防抖回调里拿到旧闭包）
+  const profileRef = useRef({ siteName, zibei })
+  profileRef.current = { siteName, zibei }
+
+  // 把云端带回来的站名 / 字辈应用到本机（同时写 localStorage）
+  const applyRemoteProfile = (remote) => {
+    if (!remote) return
+    if (typeof remote.siteName === 'string' && remote.siteName !== profileRef.current.siteName) {
+      handleSiteNameInput(remote.siteName)
+    }
+    if (typeof remote.zibei === 'string' && remote.zibei !== profileRef.current.zibei) {
+      handleZibeiInput(remote.zibei)
+    }
+  }
   // 正在重命名的族谱页签 id 与输入框内容
   const [renamingTreeId, setRenamingTreeId] = useState(null)
   const [renameValue, setRenameValue] = useState('')
@@ -283,6 +297,7 @@ export default function App() {
             skipPushRef.current = true
             model = remote.model
             setLocalUpdatedAt(remote.updatedAt)
+            applyRemoteProfile(remote)
             setSyncMsg('已从云端同步最新族谱')
           }
         } catch (e) {
@@ -337,7 +352,7 @@ export default function App() {
         clearTimeout(pushTimerRef.current)
         pushTimerRef.current = setTimeout(async () => {
           try {
-            await pushRemote(loadSyncConfig(), packModel(data, ts))
+            await pushRemote(loadSyncConfig(), packModel(data, ts, profileRef.current))
             setSyncMsg(`已同步到云端 ${new Date().toLocaleTimeString('zh-CN', { hour12: false })}`)
           } catch (e) {
             setSyncMsg(`上传失败：${e.message}`)
@@ -346,6 +361,27 @@ export default function App() {
       }
     }
   }, [data, loading])
+
+  // 只改了站名 / 字辈也要同步：单独防抖 1.2 秒上传一次（不动族谱数据）
+  const profileSyncReadyRef = useRef(false)
+  useEffect(() => {
+    // 首屏这次不算改动，跳过，避免刚打开就把旧数据推上云端
+    if (!profileSyncReadyRef.current) {
+      profileSyncReadyRef.current = true
+      return
+    }
+    if (!canEdit || !data) return
+    const cfg = loadSyncConfig()
+    if (!cfg?.accessToken) return
+    const timer = setTimeout(async () => {
+      try {
+        await pushRemote(loadSyncConfig(), packModel(data, getLocalUpdatedAt() || Date.now(), profileRef.current))
+      } catch (e) {
+        // 网络问题就静默跳过，等下次改数据时一起上传
+      }
+    }, 1200)
+    return () => clearTimeout(timer)
+  }, [siteName, zibei])
 
   // ===== 跨设备同步：连接 / 手动上传 / 手动拉取 / 断开 =====
   const handleSyncLogin = async ({ url, anonKey, email, password, mode }) => {
@@ -363,10 +399,11 @@ export default function App() {
         skipPushRef.current = true
         setData(remote.model)
         setLocalUpdatedAt(remote.updatedAt)
+        applyRemoteProfile(remote)
         setSyncMsg('同步已开启，已拉取云端最新族谱')
       } else {
         const ts = Date.now()
-        await pushRemote(cfg, packModel(data, ts))
+        await pushRemote(cfg, packModel(data, ts, profileRef.current))
         setLocalUpdatedAt(ts)
         setSyncMsg('同步已开启，当前族谱已上传云端')
       }
@@ -385,7 +422,7 @@ export default function App() {
     setSyncMsg('正在上传…')
     try {
       const ts = Date.now()
-      await pushRemote(cfg, packModel(data, ts))
+      await pushRemote(cfg, packModel(data, ts, profileRef.current))
       setLocalUpdatedAt(ts)
       setSyncMsg('已上传当前族谱到云端')
     } catch (e) {
@@ -408,6 +445,7 @@ export default function App() {
       skipPushRef.current = true
       setData(remote.model)
       setLocalUpdatedAt(remote.updatedAt)
+      applyRemoteProfile(remote)
       setSelectedId(null)
       setSyncMsg('已用云端数据覆盖本机数据')
     } catch (e) {

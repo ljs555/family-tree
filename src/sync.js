@@ -43,12 +43,15 @@ export function setLocalUpdatedAt(ts) {
 }
 
 // 把多页族谱模型打包成云端存储的结构
-export function packModel(model, updatedAt) {
+// extra 里带上站名与字辈：这两项也跟着账号走，电脑和手机看到同一份
+export function packModel(model, updatedAt, extra = {}) {
   return {
     version: 1,
     updatedAt: updatedAt || Date.now(),
     activeTreeId: model.activeTreeId,
     trees: model.trees,
+    siteName: typeof extra.siteName === 'string' ? extra.siteName : undefined,
+    zibei: typeof extra.zibei === 'string' ? extra.zibei : undefined,
   }
 }
 
@@ -62,6 +65,9 @@ export function unpackModel(payload) {
   return {
     model: { trees, activeTreeId },
     updatedAt: Number(payload.updatedAt) || 0,
+    // 站名 / 字辈：老数据里没有这两个字段，返回 null 表示"云端没存过"
+    siteName: typeof payload.siteName === 'string' ? payload.siteName : null,
+    zibei: typeof payload.zibei === 'string' ? payload.zibei : null,
   }
 }
 
