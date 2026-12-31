@@ -120,9 +120,9 @@ const FamilyTree = forwardRef(function FamilyTree(
     }
   }
 
-  // 搜索定位：被收起的祖先分支先自动展开，再居中 + 高亮（由 App 的搜索框调用）
-  useImperativeHandle(ref, () => ({
-    focusPerson(personId) {
+  // 搜索定位（App 的搜索框和横屏全屏里的搜索框共用）：
+  // 被收起的祖先分支先自动展开，再居中 + 高亮
+  const focusPersonLocally = (personId) => {
       const graph = graphRef.current
       if (!graph || !containerRef.current) return false
       const persons = data?.persons || []
@@ -163,8 +163,36 @@ const FamilyTree = forwardRef(function FamilyTree(
       }
       requestAnimationFrame(() => centerAndHighlight(graph, personId))
       return true
-    },
-  }))
+  }
+
+  // 把方法暴露给 App（顶栏搜索框用）
+  useImperativeHandle(ref, () => ({ focusPerson: focusPersonLocally }))
+
+  // 横屏全屏里的搜索：同样是姓名 / 字辈，回车定位 + 弹详情
+  const [quickQuery, setQuickQuery] = useState('')
+  const [quickHint, setQuickHint] = useState('')
+  useEffect(() => {
+    if (!quickHint) return
+    const timer = setTimeout(() => setQuickHint(''), 2800)
+    return () => clearTimeout(timer)
+  }, [quickHint])
+
+  const handleQuickLocate = () => {
+    const kw = quickQuery.trim()
+    if (!kw) return
+    const persons = data?.persons || []
+    const list = persons.filter((p) => (p.name || '').includes(kw) || (p.zi || '').includes(kw))
+    if (!list.length) {
+      setQuickHint('没有找到「' + kw + '」，可以试试名字或字辈里的字')
+      return
+    }
+    const target = list.find((p) => p.name === kw) || list[0]
+    setQuickHint(list.length > 1 ? '共 ' + list.length + ' 人匹配，已定位「' + target.name + '」' : '')
+    setQuickQuery('')
+    focusPersonLocally(target.id)
+    onSelectPerson?.(target.id) // 横屏下详情是只读的，正好用来核对
+  }
+
   const [err, setErr] = useState(null)
   // G6 是按需加载的，加载完成、画布建好之后才置 true（用于显示加载提示、触发首次数据同步）
   const [ready, setReady] = useState(false)
@@ -565,6 +593,22 @@ const FamilyTree = forwardRef(function FamilyTree(
         <>
           {/* 画布顶部浮层：只保留右上角的树形 / 列表视图切换（只读分享页不需要） */}
           {!noViewSwitch && <div className="canvas-topbar">
+            {/* 横屏全屏会盖住顶栏（连同顶栏的搜索框），所以这里单独给一份搜索 */}
+            {landscape && (
+              <div className="landscape-search">
+                <input
+                  className="landscape-search-input"
+                  placeholder="搜索姓名 / 字辈，回车定位"
+                  value={quickQuery}
+                  onChange={(e) => setQuickQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleQuickLocate()
+                  }}
+                  aria-label="搜索族谱成员并定位"
+                />
+                {quickHint && <div className="landscape-search-hint">{quickHint}</div>}
+              </div>
+            )}
             <div className="canvas-views">
               <button className="view-btn active" onClick={() => onChangeView?.('tree')}>
                 树形视图

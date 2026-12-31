@@ -2189,6 +2189,60 @@ body {
   border-radius: 0;
 }
 
+/* 横屏全屏里的搜索框：贴在顶部浮层左侧，和右侧的视图切换同一行 */
+.landscape-search {
+  position: relative;
+  margin-right: auto; /* 把右侧的视图切换推到最右 */
+  width: 240px;
+  max-width: 48vw;
+}
+
+.landscape-search-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-family: inherit;
+  color: #24405f;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #dbe6f5;
+  border-radius: 999px;
+  outline: none;
+  box-shadow: 0 4px 12px rgba(31, 84, 165, 0.1);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.landscape-search-input::placeholder {
+  color: #8aa2bf;
+}
+
+.landscape-search-input:focus {
+  border-color: #2f74e6;
+  box-shadow: 0 0 0 3px rgba(47, 116, 230, 0.14);
+}
+
+/* 横屏全屏时左上角是搜索框，把「已收起」提示条排到搜索框右边同一行，避免互相压住 */
+.landscape-mode .collapse-chip {
+  top: 17px;
+  left: 268px;
+}
+
+.landscape-search-hint {
+  position: absolute;
+  top: 40px;
+  left: 0;
+  right: 0;
+  z-index: 8;
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #5b7391;
+  background: #fff;
+  border: 1px solid #e3ecf7;
+  border-radius: 9px;
+  box-shadow: 0 8px 18px rgba(31, 58, 95, 0.12);
+}
+
 /* ===== 画布顶部浮层：左缩放条 + 右视图切换 =====
    两者放进同一个 flex 行里用 space-between 摆开，手机窄屏也不会互相压住 */
 /* ===== 画布顶部浮层：右上角的树形 / 列表视图切换 ===== */
