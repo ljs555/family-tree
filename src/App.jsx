@@ -28,6 +28,7 @@ import {
   signIn,
   pushRemote,
   pullRemote,
+  pullRemoteMeta,
 } from './sync'
 
 // 生成短 id
@@ -827,6 +828,10 @@ export default function App() {
     const check = async () => {
       if (stopped || document.hidden) return
       try {
+        // 先只问一下时间戳（几十字节）：云端没变就不下载整份族谱，省流量
+        const remoteTs = await pullRemoteMeta(loadSyncConfig())
+        if (!remoteTs || stopped) return
+        if (remoteTs <= getLocalUpdatedAt() + 1000) return
         const remote = await pullRemote(loadSyncConfig())
         if (!remote || stopped) return
         // 云端比本机新（留 1 秒余量，避免时钟抖动导致两台设备来回对推）

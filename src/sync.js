@@ -172,6 +172,23 @@ export async function pushRemote(cfg, payload) {
   }
 }
 
+// 轻量探测：只取 updated_at 这一个字段（几十字节），用来判断云端有没有更新。
+// 定时轮询先走这里，避免每次都把整份族谱下载下来（100 人同时浏览时会放大成大量流量）
+export async function pullRemoteMeta(cfg) {
+  const c = await ensureToken(cfg)
+  const res = await fetch(`${c.url}/rest/v1/${TABLE}?select=updated_at&limit=1`, {
+    headers: headers(c),
+    cache: 'no-store',
+  })
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    throw new Error(`读取云端失败（HTTP ${res.status}）${text ? '：' + text.slice(0, 120) : ''}`)
+  }
+  const rows = await res.json()
+  if (!Array.isArray(rows) || !rows.length || !rows[0].updated_at) return 0
+  return new Date(rows[0].updated_at).getTime() || 0
+}
+
 // 读取：只可能拿到自己那一行（由行级权限保证）
 export async function pullRemote(cfg) {
   const c = await ensureToken(cfg)
