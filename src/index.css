@@ -145,16 +145,17 @@ body {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px; /* 与两侧细线之间留出空隙，中间的 ⸻ 才看得出来 */
   margin: 4px 0;
-  color: rgba(255, 255, 255, 0.78);
+  color: rgba(255, 255, 255, 0.9);
   pointer-events: none;
 }
 
 .sidebar-sep::before,
 .sidebar-sep::after {
   content: '';
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-width: 0;
   height: 1px;
 }
 
@@ -169,8 +170,12 @@ body {
 }
 
 .sidebar-sep span {
-  font-size: 12px;
+  /* ⸻ 是三格宽的长横：字号略放大让它在中间更醒目，两侧细线自然收短 */
+  flex: 0 0 auto;
+  font-size: 13px;
   line-height: 1;
+  letter-spacing: 0;
+  transform: translateY(-1px); /* 长横在字面上偏下，抬一点更居中 */
   text-shadow: 0 1px 2px rgba(13, 51, 122, 0.3);
 }
 
@@ -1768,6 +1773,15 @@ body {
   .nav-item.active {
     background: rgba(255, 255, 255, 0.26);
     box-shadow: 0 6px 14px rgba(13, 51, 122, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+  }
+
+  /* 窄栏里分隔符号与细线之间收紧一点，避免挤成一条 */
+  .sidebar-sep {
+    gap: 4px;
+  }
+
+  .sidebar-sep span {
+    font-size: 11px;
   }
 
   /* 字辈：窄栏里字号收小，正好排得下两列竖排 */

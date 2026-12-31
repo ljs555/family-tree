@@ -1317,9 +1317,9 @@ export default function App() {
 
         {/* 备份 / 恢复 / 撤销 已统一收进「设置中心 → 数据安全」，侧栏只保留字辈输入框 */}
 
-        {/* 导航与字辈之间的分隔：一段细线 + 〓 符号 */}
+        {/* 导航与字辈之间的分隔：两侧渐隐细线 + 中间一段短横 */}
         <div className="sidebar-sep" aria-hidden="true">
-          <span>〓</span>
+          <span>⸻</span>
         </div>
 
         {/* 字辈：竖排输入框，填满导航与「退出」之间的空白，透明底直接写 */}
@@ -1339,9 +1339,9 @@ export default function App() {
           />
         </div>
 
-        {/* 字辈与「退出」之间的分隔：同一套细线 + 〓 符号 */}
+        {/* 字辈与「退出」之间的分隔：同一套细线 + 中间短横 */}
         <div className="sidebar-sep" aria-hidden="true">
-          <span>〓</span>
+          <span>⸻</span>
         </div>
 
         {/* 栏底树影 + 账号信息 */}
