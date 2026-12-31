@@ -1120,6 +1120,8 @@ export default function App() {
       <aside className="sidebar">
         <div className="sidebar-brand">
           <div className="brand-mark">
+            {/* 品牌图标：上一下二的族谱结构（长辈在上、两位后代在下、中间用连线相连）。
+                原来"圆冠 + 竖杆"缩小到 20px 时容易被看成一把钥匙，换成这个更像族谱 */}
             <svg
               viewBox="0 0 24 24"
               width="20"
@@ -1130,7 +1132,10 @@ export default function App() {
               strokeLinecap="round"
               strokeLinejoin="round"
             >
-              <path d="M12 21v-6M12 15c-3.3 0-6-2.4-6-5.4C6 6.4 8.7 4 12 4s6 2.4 6 5.6C18 12.6 15.3 15 12 15Z" />
+              <rect x="9" y="3.5" width="6" height="5" rx="1.4" />
+              <path d="M12 8.5V12M6.5 12h11M6.5 12v3M17.5 12v3" />
+              <rect x="3.5" y="15" width="6" height="5" rx="1.4" />
+              <rect x="14.5" y="15" width="6" height="5" rx="1.4" />
             </svg>
           </div>
           <div className="brand-text">
