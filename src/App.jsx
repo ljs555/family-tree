@@ -76,6 +76,19 @@ const ACCOUNTS = [
   { account: 'lushi', password: '123456', role: 'viewer', label: '只读成员' },
 ]
 
+// 站名（登录页大标题）：可以在登录页直接改写，改完立即存本地，下次打开还是自定义的名字
+const SITE_NAME_KEY = 'family.siteName'
+const DEFAULT_SITE_NAME = '家族族谱'
+const SITE_NAME_MAX = 12
+
+function loadSiteName() {
+  try {
+    return localStorage.getItem(SITE_NAME_KEY) || DEFAULT_SITE_NAME
+  } catch (e) {
+    return DEFAULT_SITE_NAME
+  }
+}
+
 function verifyAccount(account, password) {
   return ACCOUNTS.find((a) => a.account === account && a.password === password) || null
 }
@@ -176,6 +189,21 @@ export default function App() {
   const [loginError, setLoginError] = useState('')
   // 登录失败次数：作为错误提示的 key，保证每次失败都能重新播一遍抖动动画
   const [loginFail, setLoginFail] = useState(0)
+  // 站名：登录页标题位置就是个输入框，随时可以改，改完立刻存本地
+  const [siteName, setSiteName] = useState(loadSiteName)
+  const handleSiteNameInput = (value) => {
+    const next = value.slice(0, SITE_NAME_MAX)
+    setSiteName(next)
+    try {
+      localStorage.setItem(SITE_NAME_KEY, next)
+    } catch (e) {
+      // 隐私模式等写不进本地存储时忽略，本次页面内依然生效
+    }
+  }
+  // 清空后失焦自动回到默认名字，避免标题空白
+  const handleSiteNameBlur = () => {
+    if (!siteName.trim()) handleSiteNameInput(DEFAULT_SITE_NAME)
+  }
   const [showIntro, setShowIntro] = useState(false)
   // 待删除的人物 id（用于自定义确认弹窗）
   const [pendingDelete, setPendingDelete] = useState(null)
@@ -740,7 +768,7 @@ export default function App() {
             <div className="hero-mark">
               <LogoSvg />
             </div>
-            <h1>家族族谱</h1>
+            <h1>{siteName}</h1>
             <p className="hero-slogan">修谱 · 承脉 · 传家</p>
           </div>
         </section>
@@ -771,7 +799,19 @@ export default function App() {
             <div className="hero-mark">
               <LogoSvg />
             </div>
-            <h1>家族族谱</h1>
+            {/* 标题位置直接就是输入框：点一下就能改名（字体、字号沿用原来大标题） */}
+            {/* 宽度跟着字数走：虚线下划线和浅底只包住文字，不横跨整行 */}
+            <input
+              className="hero-title-input"
+              style={{ width: (Math.max(4, (siteName || DEFAULT_SITE_NAME).length) + 0.8) + 'em' }}
+              value={siteName}
+              onChange={(e) => handleSiteNameInput(e.target.value)}
+              onBlur={handleSiteNameBlur}
+              placeholder={DEFAULT_SITE_NAME}
+              maxLength={SITE_NAME_MAX}
+              aria-label="族谱名称，点击可修改"
+              title="点击可修改名称"
+            />
             <p className="hero-en">FAMILY CHRONICLE</p>
             <p className="hero-slogan">修谱 · 承脉 · 传家</p>
             {/* 三句修身齐家的古训 */}
@@ -1139,7 +1179,7 @@ export default function App() {
             </svg>
           </div>
           <div className="brand-text">
-            <strong>家族族谱</strong>
+            <strong>{siteName}</strong>
             <span>传承家族记忆</span>
           </div>
         </div>
