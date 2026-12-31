@@ -2221,10 +2221,32 @@ body {
   box-shadow: 0 0 0 3px rgba(47, 116, 230, 0.14);
 }
 
-/* 横屏全屏时左上角是搜索框，把「已收起」提示条排到搜索框右边同一行，避免互相压住 */
+/* 横屏全屏：视图切换靠左、搜索框靠右（两者位置互换） */
+.landscape-mode .canvas-topbar {
+  justify-content: space-between;
+}
+
+.landscape-mode .canvas-views {
+  order: 1;
+}
+
+.landscape-mode .landscape-search {
+  order: 2;
+  margin-right: 0;
+}
+
+/* 「已收起」提示条排在视图切换右边同一行，避免压住搜索框和按钮 */
 .landscape-mode .collapse-chip {
   top: 17px;
-  left: 268px;
+  left: 206px;
+}
+
+/* 更窄的横屏（如 568×320）右侧搜索框会挤过来，提示条改到第二行 */
+@media (max-width: 640px) {
+  .landscape-mode .collapse-chip {
+    top: 58px;
+    left: 14px;
+  }
 }
 
 .landscape-search-hint {
