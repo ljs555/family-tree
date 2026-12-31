@@ -132,26 +132,46 @@ body {
   z-index: 2;
   flex: 1 1 auto;
   min-height: 80px;
-  margin: 8px 0 10px;
-  padding-top: 22px; /* 给上方的分隔符号留位置 */
+  margin: 4px 0;
   display: flex;
   justify-content: center;
   align-items: center;
 }
 
-/* 与上方导航之间的分隔符号 */
-.sidebar-zibei::before {
-  content: '❖';
-  position: absolute;
-  top: 2px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 11px;
-  line-height: 1;
-  letter-spacing: 2px;
-  color: rgba(255, 255, 255, 0.6);
-  text-shadow: 0 1px 2px rgba(13, 51, 122, 0.25);
+/* 侧栏里的分隔：两边细线渐隐 + 中间一个 〓，像古书的分栏记号 */
+.sidebar-sep {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  color: rgba(255, 255, 255, 0.78);
   pointer-events: none;
+}
+
+.sidebar-sep::before,
+.sidebar-sep::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+}
+
+/* 左边线：从透明渐隐到实色（靠近符号处更深） */
+.sidebar-sep::before {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.5) 100%);
+}
+
+/* 右边线：反向渐隐，和外边距呼应 */
+.sidebar-sep::after {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 100%);
+}
+
+.sidebar-sep span {
+  font-size: 12px;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(13, 51, 122, 0.3);
 }
 
 .zibei-input {
