@@ -971,7 +971,7 @@ export default function App() {
         </section>
         <section className="login-card">
           <h2>正在载入族谱</h2>
-          <p className="login-sub">第一次打开会准备示例数据，请稍候…</p>
+          <p className="login-sub">正在加载数据</p>
           <div className="login-loading">
             <span />
           </div>
