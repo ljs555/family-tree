@@ -132,10 +132,26 @@ body {
   z-index: 2;
   flex: 1 1 auto;
   min-height: 80px;
-  margin: 14px 0 10px;
+  margin: 8px 0 10px;
+  padding-top: 22px; /* 给上方的分隔符号留位置 */
   display: flex;
   justify-content: center;
-  align-items: stretch;
+  align-items: center;
+}
+
+/* 与上方导航之间的分隔符号 */
+.sidebar-zibei::before {
+  content: '❖';
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 2px;
+  color: rgba(255, 255, 255, 0.6);
+  text-shadow: 0 1px 2px rgba(13, 51, 122, 0.25);
+  pointer-events: none;
 }
 
 .zibei-input {
@@ -149,8 +165,8 @@ body {
   font-size: 15px;
   letter-spacing: 3px;
   line-height: 1.1;
-  /* 竖排：从顶部开始往下排（text-align 在竖排里控制的是上下方向） */
-  text-align: start;
+  /* 竖排里 text-align 控制上下方向：center 让字在空白区里居中显示 */
+  text-align: center;
   white-space: pre-wrap;
   color: rgba(255, 255, 255, 0.94);
   background: transparent;
