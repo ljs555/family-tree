@@ -1627,9 +1627,31 @@ body {
     display: none;
   }
 
+  /* 关键：侧栏是 align-items:center，导航容器会被压成"图标那么宽"，
+     按钮就变成细长胶囊了。这里让导航撑满侧栏宽度，按钮才能画成正方形。 */
+  .sidebar-nav {
+    width: 100%;
+  }
+
   .nav-item {
     justify-content: center;
-    padding: 11px 0;
+    width: 100%;
+    height: 44px;
+    padding: 0;
+    border-radius: 13px;
+  }
+
+  /* 图标栏里只有一个图标，放大一点点更饱满 */
+  .nav-item svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* 选中态在窄栏里不用横向渐变（会显得一边重一边轻），改成均匀的白色蒙层 */
+  .nav-item:hover,
+  .nav-item.active {
+    background: rgba(255, 255, 255, 0.26);
+    box-shadow: 0 6px 14px rgba(13, 51, 122, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.45);
   }
 
   /* 图标栏里备份/恢复/撤销居中显示两个字 */
@@ -1639,10 +1661,16 @@ body {
     padding-top: 10px;
   }
 
+  /* 备份 / 恢复 / 撤销：窄栏里改成和导航一致的小方块按钮 */
   .side-action {
-    padding: 7px 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 34px;
+    padding: 0;
     font-size: 11.5px;
     text-align: center;
+    border-radius: 11px;
   }
 
   .sidebar-deco {
@@ -1657,9 +1685,14 @@ body {
   }
 
   .sidebar-logout {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 100%;
-    padding: 7px 0;
+    height: 32px;
+    padding: 0;
     font-size: 11px;
+    border-radius: 11px;
   }
 
   .logout-full {
@@ -1684,6 +1717,22 @@ body {
   .sidebar {
     width: 54px;
     padding: 12px 6px 10px;
+  }
+
+  .sidebar-nav {
+    width: 100%;
+    gap: 5px;
+  }
+
+  /* 54px 栏宽减去内边距只剩 42px，按钮高度跟着收一档，保持方方正正 */
+  .nav-item {
+    height: 40px;
+    border-radius: 12px;
+  }
+
+  .nav-item svg {
+    width: 19px;
+    height: 19px;
   }
 
   .topbar {
