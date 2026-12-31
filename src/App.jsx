@@ -227,9 +227,18 @@ export default function App() {
       return ''
     }
   })
-  const handleZibeiInput = (value) => {
-    // 竖排只保留一列字：去掉换行和空格，最多 40 字
-    const next = value.replace(/[\s\u3000]+/g, '').slice(0, 40)
+  // 字辈框最多两列：按当前框的高度算出"一列能排几个字"，×2 就是上限
+  const zibeiCapacity = (el) => {
+    if (!el) return 24
+    const cs = getComputedStyle(el)
+    const size = (parseFloat(cs.fontSize) || 15) + (parseFloat(cs.letterSpacing) || 0)
+    const perColumn = Math.max(1, Math.floor((el.clientHeight - 16) / size))
+    return Math.min(40, perColumn * 2)
+  }
+
+  const handleZibeiInput = (value, el) => {
+    // 去掉换行和空格，并限制在两列以内（第三列开始不接收）
+    const next = value.replace(/[\s\u3000]+/g, '').slice(0, zibeiCapacity(el))
     setZibei(next)
     try {
       localStorage.setItem('family.zibei', next)
@@ -237,6 +246,14 @@ export default function App() {
       // 隐私模式写不进本地存储时忽略
     }
   }
+  // 字辈输入框元素：用来量"两列能放多少字"
+  const zibeiElRef = useRef(null)
+  useEffect(() => {
+    const el = zibeiElRef.current
+    if (!el) return
+    if (zibei.length > zibeiCapacity(el)) handleZibeiInput(zibei, el)
+  }, [zibei])
+
   // 站名 / 字辈的最新值（上传云端时从 ref 取，避免防抖回调里拿到旧闭包）
   const profileRef = useRef({ siteName, zibei })
   profileRef.current = { siteName, zibei }
@@ -248,7 +265,12 @@ export default function App() {
       handleSiteNameInput(remote.siteName)
     }
     if (typeof remote.zibei === 'string' && remote.zibei !== profileRef.current.zibei) {
-      handleZibeiInput(remote.zibei)
+      // 先原样落地（此时画布里的字辈框可能还没挂载），再由 [zibei] 的 effect 按两列容量裁一次
+      const next = remote.zibei.slice(0, 40)
+      setZibei(next)
+      try {
+        localStorage.setItem('family.zibei', next)
+      } catch (e) {}
     }
   }
   // 正在重命名的族谱页签 id 与输入框内容
@@ -1325,9 +1347,10 @@ export default function App() {
           {/* 用 textarea 而不是 input：竖排时一列写满会自动换到左边一列，
               手机上就能显示成「两列竖排」，而不是被截断只看到一列 */}
           <textarea
+            ref={zibeiElRef}
             className="zibei-input"
             value={zibei}
-            onChange={(e) => handleZibeiInput(e.target.value)}
+            onChange={(e) => handleZibeiInput(e.target.value, e.target)}
             placeholder="字辈"
             aria-label="家族字辈，竖排记录"
             title="家族字辈：竖排记录，随时可改，自动保存在本机"
