@@ -1407,7 +1407,12 @@ export default function App() {
           {/* 用 textarea 而不是 input：竖排时一列写满会自动换到左边一列，
               手机上就能显示成「两列竖排」，而不是被截断只看到一列 */}
           <textarea
-            ref={zibeiElRef}
+            ref={(el) => {
+              // 回调 ref：字辈框第一次挂载（登录后侧栏出现）时就立即居中，
+              // 之前只依赖 [zibei]，数据没变就不会重跑，导致首屏文字贴着右边
+              zibeiElRef.current = el
+              if (el) requestAnimationFrame(() => centerZibeiText(el, profileRef.current.zibei))
+            }}
             className="zibei-input"
             value={zibei}
             onChange={(e) => handleZibeiInput(e.target.value, e.target)}
