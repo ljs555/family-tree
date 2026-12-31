@@ -79,13 +79,15 @@ const ACCOUNTS = [
 // 站名（登录页大标题）：可以在登录页直接改写，改完立即存本地，下次打开还是自定义的名字
 const SITE_NAME_KEY = 'family.siteName'
 const DEFAULT_SITE_NAME = '家族族谱'
+const SITE_NAME_HINT = '请输入你的族谱名称'
 const SITE_NAME_MAX = 12
 
+// 第一次打开时是空的，让输入框显示「请输入你的族谱名称」的提示；填过之后就一直用存下来的名字
 function loadSiteName() {
   try {
-    return localStorage.getItem(SITE_NAME_KEY) || DEFAULT_SITE_NAME
+    return localStorage.getItem(SITE_NAME_KEY) || ''
   } catch (e) {
-    return DEFAULT_SITE_NAME
+    return ''
   }
 }
 
@@ -200,9 +202,9 @@ export default function App() {
       // 隐私模式等写不进本地存储时忽略，本次页面内依然生效
     }
   }
-  // 清空后失焦自动回到默认名字，避免标题空白
+  // 清空后不做处理：保持空白，让「请输入你的族谱名称」的提示重新出现
   const handleSiteNameBlur = () => {
-    if (!siteName.trim()) handleSiteNameInput(DEFAULT_SITE_NAME)
+    if (siteName !== siteName.trim()) handleSiteNameInput(siteName.trim())
   }
   const [showIntro, setShowIntro] = useState(false)
   // 待删除的人物 id（用于自定义确认弹窗）
@@ -768,7 +770,7 @@ export default function App() {
             <div className="hero-mark">
               <LogoSvg />
             </div>
-            <h1>{siteName}</h1>
+            <h1>{siteName || DEFAULT_SITE_NAME}</h1>
             <p className="hero-slogan">修谱 · 承脉 · 传家</p>
           </div>
         </section>
@@ -800,14 +802,15 @@ export default function App() {
               <LogoSvg />
             </div>
             {/* 标题位置直接就是输入框：点一下就能改名（字体、字号沿用原来大标题） */}
-            {/* 宽度跟着字数走：虚线下划线和浅底只包住文字，不横跨整行 */}
+            {/* 宽度跟着字数走：虚线下划线和浅底只包住文字，不横跨整行；
+                还没填过名字时按提示文字的长度撑开，保证「请输入你的族谱名称」完整显示 */}
             <input
               className="hero-title-input"
-              style={{ width: (Math.max(4, (siteName || DEFAULT_SITE_NAME).length) + 0.8) + 'em' }}
+              style={{ width: (Math.max(siteName.length || SITE_NAME_HINT.length, 4) + 0.8) + 'em' }}
               value={siteName}
               onChange={(e) => handleSiteNameInput(e.target.value)}
               onBlur={handleSiteNameBlur}
-              placeholder={DEFAULT_SITE_NAME}
+              placeholder={SITE_NAME_HINT}
               maxLength={SITE_NAME_MAX}
               aria-label="族谱名称，点击可修改"
               title="点击可修改名称"
@@ -1179,7 +1182,7 @@ export default function App() {
             </svg>
           </div>
           <div className="brand-text">
-            <strong>{siteName}</strong>
+            <strong>{siteName || DEFAULT_SITE_NAME}</strong>
             <span>传承家族记忆</span>
           </div>
         </div>
