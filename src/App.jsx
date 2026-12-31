@@ -441,7 +441,8 @@ export default function App() {
       }
     }, 1200)
     return () => clearTimeout(timer)
-  }, [siteName, zibei])
+    // 依赖里带 authed：在登录页改了族谱名称、随后登录时，effect 会重跑一次把改动补传上去
+  }, [siteName, zibei, authed])
 
   // ===== 跨设备同步：连接 / 手动上传 / 手动拉取 / 断开 =====
   const handleSyncLogin = async ({ url, anonKey, email, password, mode }) => {
@@ -818,7 +819,10 @@ export default function App() {
   // 这样另一台设备改了字辈、站名或族谱，这边不用手动点「拉取」也会自动更新。
   // （放在 canEdit 之后，才能把它放进依赖：登录 / 退出时重新挂载监听）
   useEffect(() => {
-    if (!canEdit || !syncCfg?.accessToken) return undefined
+    // 管理员参与，未登录的登录页也参与（这样登录页的族谱名称也能自动跟随云端）；
+    // 只读账号不参与，避免自动写入本机数据
+    const allowed = canEdit || !currentAccount
+    if (!allowed || !syncCfg?.accessToken) return undefined
     let stopped = false
     const check = async () => {
       if (stopped || document.hidden) return
@@ -849,7 +853,8 @@ export default function App() {
       document.removeEventListener('visibilitychange', onWake)
       window.removeEventListener('focus', onWake)
     }
-  }, [canEdit, syncCfg?.accessToken])
+    // 登录 / 退出时重新挂载监听
+  }, [canEdit, authed, syncCfg?.accessToken])
 
   // 只读账号守卫：所有会改动数据的操作先过这道检查，返回 true 表示已拦下
   const blockReadonly = () => {
