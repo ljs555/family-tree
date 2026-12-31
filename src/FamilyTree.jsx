@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Graph, register, ExtensionCategory, BaseLayout } from '@antv/g6'
+import { loadGraph } from './g6Loader'
 import { buildGraphData, NODE_W, NODE_H } from './graphData'
 import { printBook } from './printBook'
 
@@ -18,32 +18,6 @@ const AVATAR_SRC =
       `<path d="M3.1 15.4C3.9 12.4 6.2 10.8 9 10.8s5.1 1.6 5.9 4.6z" fill="#ffffff" fill-opacity="0.95"/>` +
       `</svg>`
   )
-
-// 自定义"固定坐标"布局：直接把节点数据里已有的 style.x / style.y 原样返回。
-// 坐标已在 buildGraphData 里算好（夫妻同层并排）。
-class FixedLayout extends BaseLayout {
-  id = 'fixed-layout'
-
-  async execute(data) {
-    const { nodes = [] } = data
-    return {
-      nodes: nodes.map((node) => ({
-        id: node.id,
-        style: {
-          x: node.style?.x ?? 0,
-          y: node.style?.y ?? 0,
-        },
-      })),
-      edges: (data.edges || []).map((e) => ({
-        id: e.id,
-        source: e.source,
-        target: e.target,
-      })),
-    }
-  }
-}
-
-register(ExtensionCategory.LAYOUT, 'fixed-layout', FixedLayout)
 
 // 算出所有节点的内容包围盒（图坐标系），用于自适应缩放
 function getContentBBox(nodes) {
@@ -105,6 +79,8 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
   const toggleCollapseRef = useRef(toggleCollapse)
   toggleCollapseRef.current = toggleCollapse
   const [err, setErr] = useState(null)
+  // G6 是按需加载的，加载完成、画布建好之后才置 true（用于显示加载提示、触发首次数据同步）
+  const [ready, setReady] = useState(false)
   // 导出/打印的提示文案，2.6 秒后自动消失
   const [toast, setToast] = useState('')
 
@@ -123,8 +99,21 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
     let resizeObserver
     let revealTimer
     let pendingClick = null // 单击延后执行用的定时器（用来区分单击 / 双击）
+    let disposed = false
 
     layoutRef.current = { data, collapsed } // 首次创建用的就是这份数据与收起状态
+
+    // G6 不在首屏加载，这里先把引擎下载下来（同一页面只会下载一次），再建画布
+    const setup = async () => {
+    let Graph
+    try {
+      Graph = await loadGraph()
+    } catch (e) {
+      console.error('画布引擎加载失败:', e)
+      setErr('画布加载失败，请检查网络后刷新页面重试')
+      return
+    }
+    if (disposed || !containerRef.current) return
 
     try {
       const { nodes, edges } = buildGraphData(data, { collapsed })
@@ -242,6 +231,7 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
 
       const reveal = () => {
         if (containerRef.current) containerRef.current.style.opacity = '1'
+        setReady(true)
       }
       graph.render().then(async () => {
         graphRef.current = graph
@@ -276,8 +266,11 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
       console.error('FamilyTree render error:', e)
       setErr(String(e?.stack || e?.message || e))
     }
+    }
+    setup()
 
     return () => {
+      disposed = true
       if (revealTimer) clearTimeout(revealTimer)
       if (pendingClick) clearTimeout(pendingClick.timer)
       if (resizeObserver) resizeObserver.disconnect()
@@ -314,7 +307,7 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
     } catch (e) {
       console.warn('FamilyTree update warn', e)
     }
-  }, [data, collapsed])
+  }, [data, collapsed, ready])
 
   // 导出图片：先把画布"放大重绘"成高分辨率再截图。
   // 原因：人一多，自适应缩放会把整棵树压得很小，此时按屏幕尺寸截图，
@@ -455,6 +448,8 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
           {err}
         </div>
       )}
+      {/* G6 是按需加载的，第一次进画布时会有短暂等待，给个居中提示 */}
+      {!err && !ready && <div className="tree-loading">正在加载族谱画布…</div>}
       {/* 有分支被收起时，左上角给一个一键展开的入口 */}
       {!err && collapsed.size > 0 && (
         <button className="collapse-chip" onClick={() => setCollapsed(new Set())} title="展开所有被收起的后代分支">
