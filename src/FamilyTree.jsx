@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { loadGraph } from './g6Loader'
 import { buildGraphData, NODE_W, NODE_H } from './graphData'
 import { printBook } from './printBook'
@@ -59,7 +59,10 @@ const DEFAULT_BEHAVIORS = [
   { type: 'zoom-canvas', trigger: ['pinch'], sensitivity: 0.6 },
 ]
 
-export default function FamilyTree({ data, title = '族谱', onSelectPerson, landscape, onToggleLandscape, onChangeView, noViewSwitch }) {
+const FamilyTree = forwardRef(function FamilyTree(
+  { data, title = '族谱', onSelectPerson, landscape, onToggleLandscape, onChangeView, noViewSwitch },
+  ref
+) {
   const containerRef = useRef(null)
   const graphRef = useRef(null)
   // 记录画布当前渲染的是「哪一份数据 + 哪一套收起状态」，用于区分"首次创建"和"需要重排"
@@ -78,6 +81,90 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
   // 画布的点击回调只在挂载时绑定一次，用 ref 取到最新的切换函数，避免闭包拿到旧函数
   const toggleCollapseRef = useRef(toggleCollapse)
   toggleCollapseRef.current = toggleCollapse
+  // 搜索定位：需要展开祖先分支时先记下来，等重排完成后再居中高亮
+  const pendingFocusRef = useRef(null)
+  const highlightTimerRef = useRef(null)
+  useEffect(() => () => {
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current)
+  }, [])
+
+  // 把某个节点居中、放大到能看清的倍数，并闪一下橙色高亮
+  const centerAndHighlight = (graph, personId) => {
+    const el = containerRef.current
+    const node = graph?.getNodeData?.(personId)
+    if (!el || !node?.style) return
+    const w = el.clientWidth
+    const h = el.clientHeight
+    // 桌面上人物详情弹窗会盖住画布正中，所以把目标人物放到偏右的位置，
+    // 保证"弹窗打开的同时"还能看到被高亮的那个人；窄屏（手机上弹窗几乎占满）就正常居中。
+    const anchorX = w >= 620 ? w * 0.76 : w / 2
+    const anchorY = w >= 620 ? h * 0.5 : h * 0.42
+    // 整棵树缩得很小时先放大到 0.9；本来就放大了就保持用户的倍数
+    const zoom = Math.min(ZOOM_MAX, Math.max(graph.getZoom(), 0.9))
+    try {
+      graph.zoomTo(zoom, false, [anchorX, anchorY])
+      const p = graph.getViewportByCanvas([node.style.x, node.style.y])
+      graph.translateBy([anchorX - p[0], anchorY - p[1]], false)
+      graph.setElementState(personId, ['highlight'])
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current)
+      // 高亮持续 6 秒：关掉详情弹窗后还能一眼看到刚才定位的是谁
+      highlightTimerRef.current = setTimeout(() => {
+        try {
+          graph.setElementState(personId, [])
+        } catch (e) {
+          // 画布可能已销毁，忽略
+        }
+      }, 6000)
+    } catch (e) {
+      console.warn('focus person warn', e)
+    }
+  }
+
+  // 搜索定位：被收起的祖先分支先自动展开，再居中 + 高亮（由 App 的搜索框调用）
+  useImperativeHandle(ref, () => ({
+    focusPerson(personId) {
+      const graph = graphRef.current
+      if (!graph || !containerRef.current) return false
+      const persons = data?.persons || []
+      const marriages = data?.marriages || []
+      const byId = new Map(persons.map((p) => [p.id, p]))
+      // 找某个人的父母：先看挂在谁的婚姻下面，再看人物自身的 fatherId / motherId
+      const parentsOf = (id) => {
+        const m = marriages.find((mm) => (mm.children || []).includes(id))
+        const fid = m?.husbandId || byId.get(id)?.fatherId
+        const mid = m?.wifeId || byId.get(id)?.motherId
+        return [fid, mid].filter(Boolean)
+      }
+      // 沿着祖先链往上走，收集所有「被收起」的祖先
+      const toExpand = []
+      const seen = new Set([personId])
+      const queue = [personId]
+      while (queue.length) {
+        const cur = queue.shift()
+        parentsOf(cur).forEach((pid) => {
+          if (seen.has(pid)) return
+          seen.add(pid)
+          if (collapsed.has(pid)) toExpand.push(pid)
+          queue.push(pid)
+        })
+      }
+      // 本人被收起（后代被隐藏）时也展开自己，保证定位后能看到子女
+      if (collapsed.has(personId) && !toExpand.includes(personId)) toExpand.push(personId)
+
+      if (toExpand.length) {
+        setCollapsed((prev) => {
+          const next = new Set(prev)
+          toExpand.forEach((id) => next.delete(id))
+          return next
+        })
+        // 重排完成后在增量更新 effect 里再居中
+        pendingFocusRef.current = personId
+        return true
+      }
+      requestAnimationFrame(() => centerAndHighlight(graph, personId))
+      return true
+    },
+  }))
   const [err, setErr] = useState(null)
   // G6 是按需加载的，加载完成、画布建好之后才置 true（用于显示加载提示、触发首次数据同步）
   const [ready, setReady] = useState(false)
@@ -137,6 +224,15 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
         node: {
           type: 'rect',
           animation: { enter: false },
+          state: {
+            // 搜索定位时的高亮：橙色描边 + 光晕，2.4 秒后自动取消
+            highlight: {
+              stroke: '#ff8a3d',
+              lineWidth: 4,
+              shadowColor: 'rgba(255,138,61,0.55)',
+              shadowBlur: 20,
+            },
+          },
           style: {
             size: [NODE_W, NODE_H],
             radius: 10,
@@ -299,10 +395,19 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
       const { nodes, edges } = buildGraphData(data, { collapsed })
       const bbox = getContentBBox(nodes)
       graph.setData({ nodes, edges })
-      graph.render().then(() => {
+      graph.render().then(async () => {
         if (graphRef.current !== graph || !containerRef.current) return
-        fitViewForScreen(graph, bbox, containerRef.current.clientWidth, containerRef.current.clientHeight)
-          .catch((e) => console.warn('fitView warn', e))
+        try {
+          await fitViewForScreen(graph, bbox, containerRef.current.clientWidth, containerRef.current.clientHeight)
+        } catch (e) {
+          console.warn('fitView warn', e)
+        }
+        // 搜索定位：刚才为了看到目标人物展开了分支，重排完再把镜头对到他身上
+        const pending = pendingFocusRef.current
+        if (pending) {
+          pendingFocusRef.current = null
+          centerAndHighlight(graph, pending)
+        }
       }).catch((e) => console.warn('re-render warn', e))
     } catch (e) {
       console.warn('FamilyTree update warn', e)
@@ -487,4 +592,6 @@ export default function FamilyTree({ data, title = '族谱', onSelectPerson, lan
       {toast && <div className="tree-toast">{toast}</div>}
     </div>
   )
-}
+})
+
+export default FamilyTree

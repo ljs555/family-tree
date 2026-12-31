@@ -217,6 +217,8 @@ export default function App() {
   const [nav, setNav] = useState('overview')
   // 设置中心里「导入备份」用的隐藏文件选择框
   const settingsBackupRef = useRef(null)
+  // 族谱画布对外暴露的方法（搜索定位用：focusPerson）
+  const treeApiRef = useRef(null)
   // 正在重命名的族谱页签 id 与输入框内容
   const [renamingTreeId, setRenamingTreeId] = useState(null)
   const [renameValue, setRenameValue] = useState('')
@@ -630,9 +632,44 @@ export default function App() {
   const selectedPerson = selectedId ? personById[selectedId] : null
 
   const searchResults = useMemo(() => {
-    if (!search.trim()) return []
-    return activePersons.filter((p) => p.name.includes(search.trim()))
+    const kw = search.trim()
+    if (!kw) return []
+    // 名字或字辈包含关键字都算命中
+    return activePersons.filter((p) => (p.name || '').includes(kw) || (p.zi || '').includes(kw))
   }, [search, activePersons])
+
+  // 搜索框下方的轻提示（没找到 / 命中多个人时说明一下）
+  const [searchHint, setSearchHint] = useState('')
+  useEffect(() => {
+    if (!searchHint) return
+    const timer = setTimeout(() => setSearchHint(''), 2800)
+    return () => clearTimeout(timer)
+  }, [searchHint])
+
+  // 定位到某个人：切回树形视图 → 打开详情 → 画布居中并高亮
+  const locatePerson = (person) => {
+    if (!person) return
+    setNav('overview')
+    setSelectedId(person.id)
+    setSearch('')
+    // 等这一帧把画布切回可见后再定位，避免容器尺寸还在变
+    requestAnimationFrame(() => treeApiRef.current?.focusPerson?.(person.id))
+  }
+
+  // 回车定位：名字优先精确匹配，其次字辈/包含匹配
+  const handleSearchLocate = () => {
+    const kw = search.trim()
+    if (!kw) return
+    const list = activePersons.filter((p) => (p.name || '').includes(kw) || (p.zi || '').includes(kw))
+    if (!list.length) {
+      setSearchHint('没有找到「' + kw + '」，可以试试名字或字辈里的字')
+      return
+    }
+    const target = list.find((p) => p.name === kw) || list[0]
+    if (list.length > 1) setSearchHint('共 ' + list.length + ' 人匹配，已定位「' + target.name + '」')
+    else setSearchHint('')
+    locatePerson(target)
+  }
 
   // 当前账号权限角色：admin 可编辑，viewer 只读
   const role = useMemo(() => {
@@ -1310,9 +1347,12 @@ export default function App() {
               </svg>
               <input
                 className="search-input"
-                placeholder="搜索姓名…"
+                placeholder="搜索姓名 / 字辈，回车定位"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleSearchLocate()
+                }}
               />
               {searchResults.length > 0 && search && (
                 <div className="search-dropdown">
@@ -1320,13 +1360,15 @@ export default function App() {
                     <div
                       key={p.id}
                       className="search-item"
-                      onClick={() => { setSelectedId(p.id); setSearch('') }}
+                      onClick={() => locatePerson(p)}
                     >
-                      {p.name} · 第{p.generation}世
+                      {p.name}
+                      {p.zi ? ' · ' + p.zi : ''} · 第{p.generation}世
                     </div>
                   ))}
                 </div>
               )}
+              {searchHint && <div className="search-hint">{searchHint}</div>}
             </div>
             <span className={`role-badge ${canEdit ? 'role-admin' : 'role-viewer'}`}>
               {canEdit ? '管理员' : '只读'}
@@ -1371,6 +1413,7 @@ export default function App() {
                     }}
                   >
                     <FamilyTree
+                      ref={treeApiRef}
                       data={graphData}
                       title={activeTree?.title || '族谱'}
                       onSelectPerson={handleSelectPerson}
@@ -1575,6 +1618,7 @@ export default function App() {
                 <li>按住空白处拖动可平移，滚轮或双指捏合可缩放。</li>
                 <li>画布右上角可切换树形 / 列表视图；滚轮或双指捏合缩放，按住空白处拖动平移。</li>
                 <li>人多的族谱可<b>双击某个节点</b>收起该分支（被收起的人描边变橙色），再双击一次展开；画布左上角可一键展开全部。</li>
+                <li>右上角搜索框支持按<b>姓名或字辈</b>查找：输入后按回车，画布会自动展开挡住他的分支、把他放大居中并高亮，同时弹出详情。</li>
                 <li>左侧栏：备份（可设密码加密）、恢复、撤销；画布右下角：横屏全屏、导出图片、打印。</li>
                 <li>「打印」输出的是谱书版式（A4 纵向：封面 + 按世分节的表格，内容排满整页再续下一页，不打印事迹），人多也不会糊。</li>
                 <li>手机端点「打印」会直接生成一份 PDF 文件（下载后可保存或转发），不需要依赖手机的打印功能。</li>

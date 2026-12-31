@@ -276,6 +276,24 @@ body {
   background: #fff;
 }
 
+/* 搜索定位的轻提示：没找到 / 命中多人时在搜索框下方提示一下 */
+.search-hint {
+  position: absolute;
+  top: 42px;
+  left: 0;
+  right: 0;
+  z-index: 31;
+  padding: 7px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #5b7391;
+  background: #fff;
+  border: 1px solid #e3ecf7;
+  border-radius: 9px;
+  box-shadow: 0 8px 20px rgba(31, 58, 95, 0.12);
+  white-space: normal;
+}
+
 .search-dropdown {
   position: absolute;
   top: 40px;
