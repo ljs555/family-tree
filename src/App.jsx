@@ -278,9 +278,18 @@ export default function App() {
   const profileRef = useRef({ siteName, zibei })
   profileRef.current = { siteName, zibei }
 
+  // 来自云端的站名 / 字辈改动要不要回推：置 true 后由上传 effect 消费一次
+  const skipProfilePushRef = useRef(false)
+
   // 把云端带回来的站名 / 字辈应用到本机（同时写 localStorage）
   const applyRemoteProfile = (remote) => {
     if (!remote) return
+    if (
+      (typeof remote.siteName === 'string' && remote.siteName !== profileRef.current.siteName) ||
+      (typeof remote.zibei === 'string' && remote.zibei !== profileRef.current.zibei)
+    ) {
+      skipProfilePushRef.current = true // 这波改动是从云端来的，别再推回去
+    }
     if (typeof remote.siteName === 'string' && remote.siteName !== profileRef.current.siteName) {
       handleSiteNameInput(remote.siteName)
     }
@@ -412,12 +421,21 @@ export default function App() {
       profileSyncReadyRef.current = true
       return
     }
+    if (skipProfilePushRef.current) {
+      // 这次改动来自云端拉取，不需要再传回去
+      skipProfilePushRef.current = false
+      return
+    }
     if (!canEdit || !data) return
     const cfg = loadSyncConfig()
     if (!cfg?.accessToken) return
     const timer = setTimeout(async () => {
       try {
-        await pushRemote(loadSyncConfig(), packModel(data, getLocalUpdatedAt() || Date.now(), profileRef.current))
+        // 必须用「现在」的时间戳：否则云端时间戳仍是旧的，别的设备拉取时判断不出有更新
+        const ts = Date.now()
+        await pushRemote(loadSyncConfig(), packModel(data, ts, profileRef.current))
+        setLocalUpdatedAt(ts)
+        setSyncMsg(`字辈 / 站名已同步到云端 ${new Date().toLocaleTimeString('zh-CN', { hour12: false })}`)
       } catch (e) {
         // 网络问题就静默跳过，等下次改数据时一起上传
       }
@@ -795,6 +813,43 @@ export default function App() {
   )
 
   const canEdit = role === 'admin'
+
+  // 自动拉取：页面开着时每 45 秒、以及切回页面 / 窗口时静默检查云端有没有更新。
+  // 这样另一台设备改了字辈、站名或族谱，这边不用手动点「拉取」也会自动更新。
+  // （放在 canEdit 之后，才能把它放进依赖：登录 / 退出时重新挂载监听）
+  useEffect(() => {
+    if (!canEdit || !syncCfg?.accessToken) return undefined
+    let stopped = false
+    const check = async () => {
+      if (stopped || document.hidden) return
+      try {
+        const remote = await pullRemote(loadSyncConfig())
+        if (!remote || stopped) return
+        // 云端比本机新（留 1 秒余量，避免时钟抖动导致两台设备来回对推）
+        if (remote.updatedAt > getLocalUpdatedAt() + 1000) {
+          skipPushRef.current = true
+          setLocalUpdatedAt(remote.updatedAt)
+          setData(remote.model)
+          applyRemoteProfile(remote)
+          setSyncMsg('已自动同步云端最新内容')
+        }
+      } catch (e) {
+        // 网络问题静默跳过，等下一轮
+      }
+    }
+    const timer = setInterval(check, 45000)
+    const onWake = () => {
+      if (!document.hidden) check()
+    }
+    document.addEventListener('visibilitychange', onWake)
+    window.addEventListener('focus', onWake)
+    return () => {
+      stopped = true
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onWake)
+      window.removeEventListener('focus', onWake)
+    }
+  }, [canEdit, syncCfg?.accessToken])
 
   // 只读账号守卫：所有会改动数据的操作先过这道检查，返回 true 表示已拦下
   const blockReadonly = () => {
